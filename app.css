@@ -1,0 +1,42 @@
+/* 탁구원정대 앱 껍데기: 입장 화면, 아래 메뉴, 커뮤니티, 관리 */
+[hidden]{display:none!important}
+body{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+body.gated{padding-bottom:0}
+header .wrap{padding-top:calc(14px + env(safe-area-inset-top,0px))}
+.screen{min-height:100vh;display:grid;place-content:center;gap:14px;padding:24px 16px;text-align:center}
+.screen h1{font:400 40px/1.1 var(--fd);margin:0;color:var(--table)}
+@media (prefers-color-scheme:dark){.screen h1{color:var(--fg)}}
+.screen p{margin:0;color:var(--muted);max-width:34ch;justify-self:center}
+.screen form{display:grid;gap:10px;width:min(320px,86vw);justify-self:center}
+.screen input::placeholder{letter-spacing:normal;font-family:var(--fb);font-size:18px}
+.screen input{min-height:56px;text-align:center;font:500 24px var(--fn);letter-spacing:.12em;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:var(--fg)}
+.logo{width:96px;height:96px;justify-self:center;border-radius:22px}
+.btn{min-height:44px;border-radius:12px;font-size:15px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.primary{background:var(--table);border-color:var(--table);color:#fff;font-weight:700}
+.btn.big{min-height:54px;font-size:18px}.btn.small{min-height:32px;font-size:13px;padding:2px 10px}
+#banner{background:var(--gold-bg);color:var(--gold);padding:10px 16px;font-size:14px;text-align:center}
+#kakao{background:var(--up-bg);color:var(--up);padding:10px 16px;font-size:14px;text-align:center;margin:0}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+#nav button{min-height:62px;border:0;background:none;color:var(--muted);font:700 16px var(--fb);cursor:pointer;border-top:3px solid transparent}
+#nav button[aria-current=page]{color:var(--fg);border-top-color:var(--ball)}
+#rulesFrame{display:block;width:100%;height:calc(100vh - 130px - env(safe-area-inset-bottom,0px));border:0;background:var(--bg)}
+@supports (height:100dvh){#rulesFrame{height:calc(100dvh - 130px - env(safe-area-inset-bottom,0px))}}
+.page{max-width:720px;margin:0 auto;padding:14px 12px 24px;display:grid;gap:12px}
+.page h2{font-size:21px;margin:0}.page h3{font-size:17px;margin:0}
+.chead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+ul.posts,ul.comments{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.posts li a,ul.posts li.plain,ul.comments li,article.post{display:grid;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;text-decoration:none;color:var(--fg)}
+ul.posts b{font-size:17px;word-break:break-word}ul.posts span,.by{font-size:13px;color:var(--muted);margin:0}
+.body{margin:0;white-space:pre-wrap;word-break:break-word}
+.form{display:grid;gap:10px}
+.field{display:grid;gap:4px;font-weight:700;font-size:15px}
+.field input,.field textarea,.field select{font:400 17px var(--fb);min-height:50px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);color:var(--fg);width:100%}
+.check{display:flex;gap:8px;align-items:center;min-height:44px}.check input{width:22px;height:22px}
+.msg{margin:0;color:var(--muted);font-size:14px}.msg:empty{display:none}
+.card2{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
+.card2 .sub{margin:0}.sum{margin:0;font-size:15px}
+#lOut{display:grid;gap:8px}.verdict .vhead b{font-size:18px}
+#modal{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+#modal .mhead{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+#modalTitle{margin:0;font-size:17px}
+#modalText{flex:1;overflow:auto;margin:0;padding:14px;white-space:pre-wrap;word-break:break-word;font:15px/1.6 var(--fb)}
