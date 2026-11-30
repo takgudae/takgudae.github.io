@@ -220,7 +220,7 @@
     const d = state.data.summary && state.data.summary.generatedAt;
     $('more').innerHTML = `<h2>${state.admin ? '관리' : '더보기'}</h2>
       <section class="card2"><h3>홈 화면에 설치</h3><p class="sub">설치하면 아이콘을 눌러 바로 열 수 있어요.<br>안드로이드(크롬·삼성 인터넷): 메뉴 → "홈 화면에 추가"<br>아이폰(사파리): 공유 버튼 → "홈 화면에 추가"</p><button type="button" class="btn primary" id="installBtn" ${installEvt ? '' : 'hidden'}>앱 설치</button></section>
-      ${state.admin ? `<section class="card2"><h3>접수 명단 검사</h3><p class="sub">타그로코리아 대회 페이지나 신청자 명단 링크를 넣으면 강원 선수의 신청 부수를 검사해요.</p>
+      ${state.admin ? `<section class="card2"><h3>접수 명단 검사</h3><p class="sub">타그로코리아·아이핑·에어핑 대회 링크를 넣으면 강원 선수의 신청 부수를 검사해요.</p>
         <form id="lform" class="form"><label class="field"><span>대회 링크</span><input id="lUrl" inputmode="url" placeholder="https://tagrokorea.co.kr/bbs/board.php?bo_table=gamecup&wr_id=..."></label>
         <label class="field"><span>여자 환산 (남자·혼성부)</span><select id="lFem"><option value="0">없음</option><option value="1">+1</option><option value="2">+2</option><option value="3" selected>+3</option></select></label>
         <label class="check"><input type="checkbox" id="lOpen" checked> 선~3부는 오픈부수라 참고만</label>
@@ -238,27 +238,57 @@
   async function checkList(e) {
     e.preventDefault();
     const url = $('lUrl').value.trim(), msg = $('lMsg'), out = $('lOut');
-    if (!url) { msg.textContent = '대회 링크를 넣어 주세요.'; return; }
+    if (!/^https?:\/\//.test(url)) { msg.textContent = '대회 링크를 넣어 주세요.'; return; }
     msg.textContent = '명단을 가져오고 있어요…'; out.innerHTML = '';
     let r;
-    try { r = await fetchList(url); } catch (err) { msg.textContent = listErr(err); return; }
-    msg.textContent = '';
+    try { r = await fetchList(url, t => { msg.textContent = t; }); } catch (err) { msg.textContent = listErr(err); return; }
+    msg.textContent = r.note;
     out.innerHTML = judgedHtml(judgeEntries(r.list, Number($('lFem').value), $('lOpen').checked), r.title || '대회');
   }
-  // 타그로코리아 대회 링크 → 신청자 [소속, 이름, 신청부수] 목록
-  async function fetchList(url) {
-    const r = await api('tagro', { url });
-    const doc = new DOMParser().parseFromString(r.html, 'text/html');
-    const list = [];
-    for (const tr of doc.querySelectorAll('tr')) {
-      const td = [...tr.querySelectorAll('td')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
-      if (td.length < 3 || !/^\d+$/.test(td[0])) continue;
-      for (const x of td[2].split(',')) { const m = x.trim().match(/^([가-힣]{2,4})\s*\(([^)]*)\)$/); if (m) list.push([td[1], m[1], m[2].trim()]); }
+  // 대회 링크(타그로코리아·아이핑·에어핑) → 신청자 [소속, 이름, 신청부수] 목록
+  const PLAYER = /([가-힣]{2,4})[A-Z]?\s*\(\s*(1[01]|[1-9]|0|선수?|[RHS])\s*부?\s*\)/g; // R·H는 숫자가 아닌 부수라 비교하지 않고 "확인"으로 보인다
+  const tdText = tr => [...tr.querySelectorAll(':scope > td')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
+  const PARSE = {
+    tagro(doc) {
+      const out = [];
+      for (const tr of doc.querySelectorAll('tr')) {
+        const td = tdText(tr); if (td.length < 3 || !/^\d+$/.test(td[0])) continue;
+        for (const x of td[2].split(',')) { const m = x.trim().match(/^([가-힣]{2,4})[A-Z]?\s*\(([^)]*)\)$/); if (m) out.push([td[1], m[1], m[2].trim()]); }
+      }
+      return out;
+    },
+    // 아이핑: 팀 한 곳의 참가현황. 명단 구간만 읽는다 (참가비 줄은 "이름(15,000)"이라 걸리지 않음)
+    iping(doc, org) {
+      const all = doc.body.textContent.replace(/\s+/g, ' ');
+      const from = all.indexOf('참가자명단이 잘못되었다면'), to = all.search(/입금하실 금액|접수마감일|복식이나 단체전만 신청한 명단/);
+      const part = all.slice(from < 0 ? 0 : from, to > from ? to : undefined);
+      return from < 0 ? [] : [...part.matchAll(PLAYER)].map(m => [org, m[1], m[2]]);
+    },
+    // 에어핑: 종목(부) 한 곳의 소속별 참가 인원 표
+    airping(doc) {
+      const out = [];
+      for (const tr of doc.querySelectorAll('tr')) {
+        const td = [...tr.querySelectorAll(':scope > td')]; if (td.length < 4 || !/^\d+$/.test(td[0].textContent.trim())) continue;
+        const org = td[1].textContent.replace(/\s+/g, ' ').trim();
+        for (const li of td[td.length - 1].querySelectorAll('li')) for (const m of li.textContent.matchAll(PLAYER)) out.push([org, m[1], m[2]]);
+      }
+      return out;
+    },
+  };
+  async function fetchList(url, progress) {
+    const idx = await api('entry_index', { url });
+    if (!idx.pages.length) throw Object.assign(new Error('no_list'), { code: 'no_list' });
+    const list = []; let failed = 0;
+    for (let i = 0; i < idx.pages.length; i += 8) {
+      if (progress && idx.pages.length > 1) progress(`명단을 읽고 있어요… ${i}/${idx.pages.length}`);
+      const part = idx.pages.slice(i, i + 8);
+      const r = await api('entry_pages', { urls: part.map(x => x.url) });
+      r.pages.forEach((html, k) => { if (html === null) { failed++; return; } list.push(...PARSE[idx.site](new DOMParser().parseFromString(html, 'text/html'), part[k].label)); });
     }
     if (!list.length) throw Object.assign(new Error('no_list'), { code: 'no_list' });
-    return { title: r.title, list };
+    return { title: idx.title, list, note: failed ? `${idx.pages.length}쪽 중 ${failed}쪽은 읽지 못했어요. 다시 눌러 확인하세요.` : '' };
   }
-  const listErr = e => e.code === 'bad_url' ? '타그로코리아 대회 링크만 거를 수 있어요.' : e.code === 'no_list' ? '명단에서 선수를 찾지 못했어요. 아직 명단이 공개되지 않았을 수 있어요.' : errText(e);
+  const listErr = e => e.code === 'bad_url' ? '타그로코리아·아이핑·에어핑의 대회 링크만 거를 수 있어요.' : e.code === 'no_list' ? '명단에서 선수를 찾지 못했어요. 아직 명단이 공개되지 않았을 수 있어요.' : e.code === 'site' ? '대회 사이트가 응답하지 않아요. 잠시 뒤 다시 해 주세요.' : errText(e);
   // 대회일정의 예정 대회도 검색 화면의 대회 목록에서 고를 수 있게 넣는다
   function addScheduled(data) {
     data.tours = data.tours || {};
@@ -272,7 +302,7 @@
   function linkBox() {
     if (!state.admin || !$('photoDivWrap')) return;
     $('photoDivWrap').insertAdjacentHTML('afterend', `<form class="linkbox form" id="kForm">
-      <label class="field"><span>접수 명단 링크</span><input id="kUrl" type="url" inputmode="url" autocomplete="off" placeholder="타그로코리아 대회 링크 붙여넣기"></label>
+      <label class="field"><span>접수 명단 링크</span><input id="kUrl" type="url" inputmode="url" autocomplete="off" placeholder="타그로·아이핑·에어핑 대회 링크"></label>
       <div class="kopts" id="kOpts"><label>여자 환산 <select id="kFem"><option value="0">없음</option><option value="1">+1</option><option value="2">+2</option><option value="3">+3</option></select></label><label class="check"><input type="checkbox" id="kOpen" checked> 선~3부는 참고만</label></div>
       <p class="msg" id="kHow"></p>
       <button class="btn primary big" type="submit">1차 거르기</button><p class="msg" id="kMsg" role="status"></p><div id="kOut"></div></form>`);
@@ -290,7 +320,7 @@
     const pick = () => {
       const rule = curRule(); $('kFem').value = String(rule && rule.fem && rule.fem.length ? Math.max(...rule.fem) : 3);
       const x = sched().find(v => v.id === photoSel.t);
-      if (x && /tagrokorea\.co\.kr/.test(x.url || '') && !$('kUrl').value) $('kUrl').value = x.url;
+      if (x && /(tagrokorea\.co\.kr|iping\.club|airping\.co\.kr)/.test(x.url || '') && !$('kUrl').value) $('kUrl').value = x.url;
       draw();
     };
     for (const id of ['photoTour', 'photoDiv']) $(id).addEventListener('change', id === 'photoTour' ? pick : draw);
@@ -301,7 +331,7 @@
       e.preventDefault();
       const url = $('kUrl').value.trim(); if (!/^https?:\/\//.test(url)) { $('kMsg').textContent = '대회 링크를 붙여 넣어 주세요.'; return; }
       const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; $('kMsg').textContent = '명단을 가져오고 있어요…'; got = null; showAll = false; draw();
-      try { got = await fetchList(url); $('kMsg').textContent = ''; draw(); }
+      try { got = await fetchList(url, t => { $('kMsg').textContent = t; }); $('kMsg').textContent = got.note; draw(); }
       catch (err) { $('kMsg').textContent = listErr(err); }
       finally { btn.disabled = false; }
     });
@@ -334,7 +364,7 @@
   function judgedHtml({ rows, people, nameOnly, none }, title, flaggedOnly) {
     const count = k => rows.filter(x => x.res.v === k).length;
     return `<p class="sum">${title ? `<b>${h(title)}</b><br>` : ''}신청 ${people}명 · 강원 기록 있는 선수 ${rows.length}명 · 부적합·의심 ${count('bad') + count('unfit')} · 확인 필요 ${count('check')} · 적합·문제 안 보임 ${count('ok') + count('fit')} · 강원 기록 없음 ${none} · 이름만 같음 ${nameOnly}</p>` +
-      rows.filter(x => !flaggedOnly || ['unfit', 'bad', 'check', 'nodiv', 'pick'].includes(x.res.v)).map(({ p, c, res }) => `<div class="verdict v-${res.v}"><div class="vhead"><span class="badge v-${res.v}">${h(VLABEL[res.v])}</span><b>${h(p.name)}</b><small>${h(p.org)} · 신청 ${h(p.raws.join('·'))}${c.reg ? ' · 협회 ' + h(c.reg.region + ' ' + dv(c.reg.div)) : ''}</small></div><ul>${(p.raws.length > 1 ? ['같은 소속에 이 이름이 여러 부수로 있어요. 두 사람인지 확인하세요'] : []).concat(res.why).map(w => `<li>${h(w.replace('오더지에 적힌', '신청한').replace('적힌 부수', '신청 부수').replace('로 적힘', '로 신청'))}</li>`).join('')}</ul></div>`).join('') +
+      rows.filter(x => !flaggedOnly || ['unfit', 'bad', 'check', 'nodiv', 'pick'].includes(x.res.v)).map(({ p, c, res }) => `<div class="verdict v-${res.v}"><div class="vhead"><span class="badge v-${res.v}">${h(VLABEL[res.v])}</span><b>${h(p.name)}</b><small>${h(p.org)} · 신청 ${h(p.raws.join('·'))}${c.reg ? ' · 협회 ' + h(c.reg.region + ' ' + dv(c.reg.div)) : ''}</small></div><ul>${(p.raws.length > 1 ? ['같은 소속에 이 이름이 여러 부수로 있어요. 두 사람인지 확인하세요'] : []).concat(res.why).map(w => `<li>${h(w.replace('오더지에서 부수를 읽지 못했어요. 부수를 고르면 판정해요.', '신청 부수가 숫자가 아니라서(R·H 등) 비교하지 못했어요').replace('오더지에 적힌', '신청한').replace('적힌 부수', '신청 부수').replace('로 적힘', '로 신청'))}</li>`).join('')}</ul></div>`).join('') +
       (flaggedOnly !== undefined ? `<button type="button" class="btn" data-all>${flaggedOnly ? '문제 안 보이는 선수까지 모두 보기' : '확인할 선수만 보기'}</button>` : '') +
       '<p class="sub">강원 자료만으로 본 1차 참고 결과예요. 저장되지 않아요.</p>';
   }
