@@ -558,8 +558,7 @@
   }
   function row(x, week, fav) {
     const d = x.d ? dateOf(x.d) : null;
-    const name = (state.data.yogang || {})[x.id] ? `<a class="sch-name" href="data/yogang/${h(x.id)}.txt">${h(x.title)}</a>`
-      : /^https:\/\//.test(x.url || '') ? `<a class="sch-name" href="${h(x.url)}" target="_blank" rel="noopener">${h(x.title)}</a>` : `<span class="sch-name">${h(x.title)}</span>`;
+    const name = /^https:\/\//.test(x.url || '') ? `<a class="sch-name" href="${h(x.url)}" target="_blank" rel="noopener">${h(x.title)}</a>` : `<span class="sch-name">${h(x.title)}</span>`;
     const cls = { '부수제': 'div', '오픈': 'open', '단체전': 'team' };
     const tags = (x.types || []).map(t => `<span class="tg tg-${cls[t] || 'team'}">${h(t)}</span>`).join('') +
       (!largeOnly(x.title) && x.entries && x.entries.length ? `<a class="tg tg-check" href="#check-${h(x.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.500V19M10 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM15.500 9l2 2 3.500-4"/></svg>명단 판정 가능</a>` : '');

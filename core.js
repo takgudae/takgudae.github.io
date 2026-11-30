@@ -16,7 +16,7 @@ function rows(p, withEntries){
   if (!xs.length) return `<p class="empty">${withEntries ? '기록이 없어요.' : '2022년 이후 입상 기록이 없어요.'}</p>`;
   return '<ul class="tlm">' + xs.map(r => { const t = DATA.tours[r[0]] || {};
     const res = r[3] ? `<span class="rk rk${r[2]}">${esc(RK[r[2]]||'입상')}</span>` : '<span class="mx">참가</span>';
-    return `<li><div class="d1"><span class="dv">${esc(dv(r[1]))}</span>${res}<span class="dt num">${esc((t.d||'').slice(2).replace(/-/g,'.'))}</span></div><div class="d2">${t.u?`<a href="${esc(t.u)}" target="_blank" rel="noopener">${esc(t.t)}</a>`:esc(t.t)}${t.y?` <a class="mx" href="data/yogang/${esc(r[0])}.txt" target="_blank">요강</a>`:''}</div><div class="d3"><span class="lv ${trk(t)==='open'?'open':''}">${TRK[trk(t)]}</span> <span class="mx">${esc(LV[t.l]||'')}${r[6]?' · 혼복':''}${r[4]?' · '+esc(r[4]):''}${r[5]?' · '+esc(r[5]):''}</span></div></li>`; }).join('') + '</ul>';
+    return `<li><div class="d1"><span class="dv">${esc(dv(r[1]))}</span>${res}<span class="dt num">${esc((t.d||'').slice(2).replace(/-/g,'.'))}</span></div><div class="d2">${t.u?`<a href="${esc(t.u)}" target="_blank" rel="noopener">${esc(t.t)}</a>`:esc(t.t)}</div><div class="d3"><span class="lv ${trk(t)==='open'?'open':''}">${TRK[trk(t)]}</span> <span class="mx">${esc(LV[t.l]||'')}${r[6]?' · 혼복':''}${r[4]?' · '+esc(r[4]):''}${r[5]?' · '+esc(r[5]):''}</span></div></li>`; }).join('') + '</ul>';
 }
 const kv = (label, val, cls = '') => `<span class="kv ${cls}"><small>${esc(label)}</small><b>${esc(val)}</b></span>`;
 function flagBlock(p){
@@ -333,12 +333,10 @@ function renderTour() {
   const group = (label, xs) => xs.length ? `<optgroup label="${label}">${xs.map(opt).join('')}</optgroup>` : '';
   $id('photoTour').innerHTML = '<option value="">대회 선택 안 함 (기본 기준)</option>' + group('예정 대회', list.filter(([, t]) => (t.e || t.d) >= today).reverse()) + group('지난 대회', list.filter(([, t]) => (t.e || t.d) < today));
   const r = curRule(), t = r && DATA.tours[r.tid];
-  $id('photoTourInfo').innerHTML = r ? `<b>${esc(r.text)}</b>${r.femText ? `<div>여자: ${esc(r.femText)}</div>` : ''}${r.notes.map(n => `<div>· ${esc(n)}</div>`).join('')}<span>요강에서 옮긴 요약이에요. ${t.u ? `<a href="${esc(t.u)}" target="_blank" rel="noopener">대회 페이지</a>` : ''}${t.y ? ` · <a href="data/yogang/${esc(r.tid)}.txt" target="_blank">요강 보기</a>` : ''}</span>` : '';
+  $id('photoTourInfo').innerHTML = r && t && /^https?:/.test(t.u || '') ? `<a href="${esc(t.u)}" target="_blank" rel="noopener">대회 페이지에서 요강 보기 ↗</a>` : '';
   const groups = (r && r.groups) || [];
   $id('photoDivWrap').hidden = !groups.length;
   $id('photoDiv').innerHTML = '<option value="">부를 고르세요</option>' + groups.map((x, i) => `<option value="${i}"${String(i) === photoSel.d ? ' selected' : ''}>${esc(x.n)}</option>`).join('');
-  if (r && !groups.length) $id('photoTourInfo').innerHTML += '<div><b>이 대회는 부별 적합·부적합을 자동으로 판단할 수 없어요</b> (자체 부수이거나 부별 조건 미정리)</div>';
-  if (r && r.grp) $id('photoTourInfo').innerHTML += `<div><b>${esc(r.grp.n)}</b>${r.grp.reg ? ' · 강원 협회 등록 ' + esc(r.grp.reg.map(n => dv(n)).join('·')) : ''}${r.grp.prize ? ' · ' + esc(r.grp.prize.label) : ''}${r.grp.femConv ? ' · ' + esc(r.grp.femConv) : ''}</div>`;
   if (r && t && (t.e || t.d) < today) $id('photoTourInfo').innerHTML += resultsBlock(r.tid);
   $id('photoGroup').hidden = !(r && r.fem.length && !r.grp);
   $id('photoGroup').innerHTML = r && r.fem.length && !r.grp ? '<b>이 오더지의 종목은? (여자 선수 판정에 써요)</b>' + [['mix', '남자·혼성부'], ['women', '여자부'], ['', '모름']].map(([v, l]) => `<button type="button" class="chip" data-group="${v}" aria-pressed="${r.group === v}">${l}</button>`).join('') : '';
