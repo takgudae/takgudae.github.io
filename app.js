@@ -392,21 +392,36 @@
     for (const x of liveRows) byId.set(x.id, { ...byId.get(x.id), ...x });
     return [...byId.values()];
   }
+  function syncTournamentChoices() {
+    const today = ymd(new Date());
+    addScheduled({tours:state.data.tours, schedule:{list:liveRows.filter(x => (x.e || x.d) >= today)}, yogang:state.data.yogang});
+    if (!document.querySelector('[name="filter-tour"]:checked')) renderTour();
+  }
   async function refreshSources() {
     if (busy || document.hidden || state.view !== 'schedule' || Date.now() - lastAttempt < 60000) return;
     busy = true;
     lastAttempt = Date.now();
     try {
-      const res = await fetch(new URL('tournament-schedule', CFG.api), { cache:'no-store', signal:AbortSignal.timeout(45000) });
+      if (!liveRows.length) {
+        const snapshot = await fetch('nationwide.json').then(r => r.ok ? r.json() : null).catch(() => null);
+        if (snapshot?.scope === 'national') {
+          liveRows = snapshot.list;
+          syncTournamentChoices();
+          liveMessage = '전국 일정 저장본 · ' + snapshot.checkedAt.slice(0, 10);
+          if (state.view === 'schedule' && !document.querySelector('[name="filter-tour"]:checked')) schedule();
+        }
+      }
+      const res = await fetch(new URL('tournament-schedule', CFG.api), {cache:'no-store', signal:AbortSignal.timeout(45000)});
       if (!res.ok) throw Error('source');
       const data = await res.json();
+      if (data.scope !== 'national' || !Array.isArray(data.list)) throw Error('scope');
       const failed = new Set(data.failed);
       liveRows = [...liveRows.filter(x => failed.has(x.src)), ...data.list];
-      liveMessage = '원본 조회 ' + new Date(data.checkedAt).toLocaleTimeString('ko-KR', {timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit'}) +
-        (failed.size ? ' · 확인 실패: ' + [...failed].join(', ') : ' · 아이핑·에어핑');
-      addScheduled({tours:state.data.tours, schedule:{list:liveRows}, yogang:state.data.yogang});
-      if (!document.querySelector('[name="filter-tour"]:checked')) renderTour();
-    } catch { liveMessage = '원본 조회 대기 · 마지막으로 받은 일정을 표시해요.'; }
+      syncTournamentChoices();
+      liveMessage = '전국 일정 · '+ data.checkedAt.slice(0,10) +' 원본 확인' + (failed.size ? ' · 갱신 대기: '+[...failed].join(', ') : '');
+    } catch {
+      liveMessage = (liveMessage.split(' · 갱신 대기')[0] || '전국 일정') + ' · 갱신 대기';
+    }
     finally { busy = false; }
     if (state.view === 'schedule' && !document.querySelector('[name="filter-tour"]:checked')) schedule();
   }
@@ -430,10 +445,10 @@
     const tags = (x.types || []).map(t => `<span class="tg tg-${cls[t] || 'team'}">${h(t)}</span>`).join('') +
       (x.entries && x.entries.length ? `<a class="tg tg-check" href="#check-${h(x.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.500V19M10 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM15.500 9l2 2 3.500-4"/></svg>명단 판정 가능</a>` : '');
     return `<li class="sch${week ? ' week' : ''}"><div class="sch-date">${d ? `<span>${d.getMonth() + 1}월</span><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span>` : '<span>미정</span>'}</div>
-      <div class="sch-main">${name}<p class="sch-place">${h([x.city, x.place].filter(Boolean).filter((v,i,a) => a.indexOf(v) === i).join(' · ') || '장소 미정')}${nights ? ` · ${nights}박 ${nights + 1}일` : ''}</p>${tags ? `<p class="sch-tags">${tags}</p>` : ''}${state.admin && state.data.tours[x.id] ? `<label class="sch-pick"><input type="radio" name="filter-tour" value="${h(x.id)}"> 명단 1차 필터링</label>` : ''}</div>
+      <div class="sch-main">${name}<p class="sch-place">${h([x.region, x.city, x.place].filter(Boolean).filter((v,i,a) => a.indexOf(v) === i).join(' · ') || '장소 미정')}${x.src ? ' · '+h(x.src) : ''}${nights ? ` · ${nights}박 ${nights + 1}일` : ''}</p>${tags ? `<p class="sch-tags">${tags}</p>` : ''}${state.admin && state.data.tours[x.id] ? `<label class="sch-pick"><input type="radio" name="filter-tour" value="${h(x.id)}"> 명단 1차 필터링</label>` : ''}</div>
       <button type="button" class="sch-fav" data-fav="${h(x.id)}" aria-pressed="${fav}" aria-label="${h(x.title)} 관심 대회 저장">${BOOKMARK}</button></li>`;
   }
-  let schedulePeriod = 'upcoming';
+  let schedulePeriod = 'upcoming', scheduleLimit = 50;
   function pastSchedule(today) {
     const archived = new Map();
     for (const [id, tour] of tourChoices()) {
@@ -460,15 +475,26 @@
     const upcoming = sched().filter(x => !x.d || (x.e || x.d) >= today).sort((a, b) => (a.d || '9999').localeCompare(b.d || '9999'));
     const past = schedulePeriod === 'past';
     const source = past ? pastSchedule(today) : upcoming;
-    const list = source.filter(x => !region || x.city === region);
+    const seen = new Map();
+    const list = source.filter(x => {
+      if (region && x.city !== region && x.region !== region) return false;
+      const key = [x.d, x.title.normalize('NFC').replace(/\s+/g, '')].join('|');
+      const prior = seen.get(key);
+      if (prior && prior.src !== x.src && prior.src && x.src &&
+          !(prior.region && x.region && prior.region !== x.region) &&
+          !(prior.place && x.place && prior.place !== x.place)) return false;
+      seen.set(key, x);
+      return true;
+    });
     const groups = new Map(); for (const x of list) { const g = past ? `${x.d.slice(0, 4)}년 ${Number(x.d.slice(5, 7))}월` : groupName(x, now); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); }
-    const body = list.length ? [...groups].map(([g, xs]) => `<h3 class="sch-group">${h(g)}<span>${xs.length}개 대회</span></h3><ul class="sch-list">${xs.map(x => row(x, g === '이번 주', mine.has(x.id))).join('')}</ul>`).join('')
-      : `<div class="sch-empty"><p><b>${h(region || '강원')} 지역에 ${past ? '지난' : '예정된'} 대회가 없어요.</b></p>
+    let remaining = scheduleLimit;
+    const body = list.length ? [...groups].map(([g, xs]) => { const visible = xs.slice(0, remaining); remaining -= visible.length; if (!visible.length) return ''; return `<h3 class="sch-group">${h(g)}<span>${xs.length}개 대회</span></h3><ul class="sch-list">${visible.map(x => row(x, g === '이번 주', mine.has(x.id))).join('')}</ul>`; }).join('')
+      : `<div class="sch-empty"><p><b>${h(region || '전국')} 지역에 ${past ? '지난' : '예정된'} 대회가 없어요.</b></p>
           ${!past ? '<p>확인된 새 대회가 있으면 이곳에 표시해요.</p><button type="button" class="period-action" data-period="past">지난 대회 보기 →</button>' : ''}
           ${region ? '<button type="button" class="btn" data-region-all>전체 지역 보기</button>' : ''}</div>`;
     const sc = state.data.schedule || {};
-    $('schedule').innerHTML = `<div class="sch-head"><h2>대회일정</h2><label class="sch-region"><span class="sr">지역 고르기</span><select id="schRegion"><option value="">전체</option>${CITIES.map(c => `<option${c === region ? ' selected' : ''}>${c}</option>`).join('')}</select></label></div>
-      <div class="period-switch" aria-label="대회 기간"><button type="button" data-period="upcoming" aria-pressed="${!past}">예정 대회</button><button type="button" data-period="past" aria-pressed="${past}">지난 대회</button></div>${body}
+    $('schedule').innerHTML = `<div class="sch-head"><h2>대회일정</h2><label class="sch-region"><span class="sr">지역 고르기</span><select id="schRegion"><option value="">전국 전체</option>${[...new Set([...CITIES, ...source.map(x => x.region).filter(Boolean), ...(region ? [region] : [])])].sort((a,b)=>a.localeCompare(b,'ko')).map(c => `<option${c === region ? ' selected' : ''}>${h(c)}</option>`).join('')}</select></label></div>
+      <div class="period-switch" aria-label="대회 기간"><button type="button" data-period="upcoming" aria-pressed="${!past}">예정 대회</button><button type="button" data-period="past" aria-pressed="${past}">지난 대회</button></div>${body}${list.length > scheduleLimit ? '<button type="button" class="btn" data-more-events>대회 더 보기</button>' : ''}
       <p class="sch-foot">${h(liveMessage)}<br>저장 자료 · ${sc.checkedAt ? `${h(sc.checkedAt.slice(5).replace('-', '.'))} 확인` : '확인 날짜 없음'} · 타그로코리아·아이핑·에어핑에서 모아요.${(sc.failed || []).length ? ` 이번에 ${h(sc.failed.join(', '))}는 확인하지 못했어요.` : ''} 정확한 일정은 주최 측 공지를 보세요.</p>`;
   }
   $('schedule').addEventListener('change', e => { if (e.target.name === 'filter-tour' && state.admin) {
@@ -479,10 +505,12 @@
       $('kUrl').focus();
       return;
     }
-    if (e.target.id === 'schRegion') { ls.set('tw-region', e.target.value); schedule(); $('schRegion').focus(); } });
+    if (e.target.id === 'schRegion') { scheduleLimit = 50; ls.set('tw-region', e.target.value); schedule(); $('schRegion').focus(); } });
   $('schedule').addEventListener('click', e => {
+    if (e.target.closest('[data-more-events]')) { scheduleLimit += 50; schedule(); return; }
     const period = e.target.closest('[data-period]');
     if (period) {
+      scheduleLimit = 50;
       schedulePeriod = period.dataset.period;
       schedule();
       $('schedule').querySelector('.period-switch [aria-pressed="true"]').focus();
