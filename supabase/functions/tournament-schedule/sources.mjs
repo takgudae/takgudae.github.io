@@ -47,3 +47,34 @@ export async function airping() {
 }
 
 
+
+export async function tagro() {
+  const board = 'https://tagrokorea.co.kr/bbs/board.php?bo_table=gamecup';
+  const rows = new Map();
+  let lastPage = 1;
+  for (let n = 1; n <= lastPage; n++) {
+    const html = await page(board + '&page=' + n);
+    const pager = html.match(/<nav class="pg_wrap">([\s\S]*?)<\/nav>/)?.[1];
+    if (pager) {
+      if (!pager.includes('class="pg_current">' + n + '<')) throw Error('타그로 페이지 확인 실패');
+      for (const [, number] of pager.matchAll(/(?:&amp;|&)page=(\d+)"/g)) lastPage = Math.max(lastPage, Number(number));
+    }
+    let count = 0;
+    for (const [row] of html.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)) {
+      if (!row.includes('class="td_subject"')) continue;
+      const link = row.match(/<a\s+href="[^"]*bo_table=gamecup(?:&amp;|&)wr_id=(\d+)[^"]*"[^>]*class="list_a"[^>]*>([\s\S]*?)<\/a>/);
+      const fields = row.match(/<td class="entry_late_td"[^>]*>([^<]*)<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>/);
+      if (!link || !fields) throw Error('타그로 대회 형식 확인 필요');
+      const dates = fields[1].match(/\d{4}-\d{2}-\d{2}/g) || [];
+      const venue = clean(fields[2]);
+      const parts = venue.match(/^([^\s(]+)\s*\((.*)\)$/);
+      const status = clean(row.match(/class="td_status"[^>]*>([\s\S]*?)<\/td>/)?.[1] || '');
+      const id = 'T' + link[1];
+      rows.set(id, {id, title:clean(link[2]), d:dates[0] || '', e:dates.at(-1) || '',
+        region:parts?.[1] || venue, place:parts?.[2] || '', status, src:'타그로코리아', url:board + '&wr_id=' + link[1]});
+      count++;
+    }
+    if (!count) throw Error('타그로 대회 목록 확인 실패');
+  }
+  return [...rows.values()];
+}

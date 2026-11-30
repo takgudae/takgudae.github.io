@@ -414,7 +414,7 @@
       const res = await fetch(new URL('tournament-schedule', CFG.api), {cache:'no-store', signal:AbortSignal.timeout(45000)});
       if (!res.ok) throw Error('source');
       const data = await res.json();
-      if (data.scope !== 'national' || !Array.isArray(data.list)) throw Error('scope');
+      if (data.scope !== 'national' || !data.sources?.includes('타그로코리아') || !Array.isArray(data.list)) throw Error('scope');
       const failed = new Set(data.failed);
       liveRows = [...liveRows.filter(x => failed.has(x.src)), ...data.list];
       syncTournamentChoices();
@@ -445,7 +445,7 @@
     const tags = (x.types || []).map(t => `<span class="tg tg-${cls[t] || 'team'}">${h(t)}</span>`).join('') +
       (x.entries && x.entries.length ? `<a class="tg tg-check" href="#check-${h(x.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.500V19M10 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM15.500 9l2 2 3.500-4"/></svg>명단 판정 가능</a>` : '');
     return `<li class="sch${week ? ' week' : ''}"><div class="sch-date">${d ? `<span>${d.getMonth() + 1}월</span><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span>` : '<span>미정</span>'}</div>
-      <div class="sch-main">${name}<p class="sch-place">${h([x.region, x.city, x.place].filter(Boolean).filter((v,i,a) => a.indexOf(v) === i).join(' · ') || '장소 미정')}${x.src ? ' · '+h(x.src) : ''}${nights ? ` · ${nights}박 ${nights + 1}일` : ''}</p>${tags ? `<p class="sch-tags">${tags}</p>` : ''}${state.admin && state.data.tours[x.id] ? `<label class="sch-pick"><input type="radio" name="filter-tour" value="${h(x.id)}"> 명단 1차 필터링</label>` : ''}</div>
+      <div class="sch-main">${name}<p class="sch-place">${h([x.region, x.city, x.place].filter(Boolean).filter((v,i,a) => a.indexOf(v) === i).join(' · ') || '장소 미정')}${x.src ? ' · '+h(x.src) : ''}${x.status ? ' · '+h(x.status) : ''}${nights ? ` · ${nights}박 ${nights + 1}일` : ''}</p>${tags ? `<p class="sch-tags">${tags}</p>` : ''}${state.admin && state.data.tours[x.id] ? `<label class="sch-pick"><input type="radio" name="filter-tour" value="${h(x.id)}"> 명단 1차 필터링</label>` : ''}</div>
       <button type="button" class="sch-fav" data-fav="${h(x.id)}" aria-pressed="${fav}" aria-label="${h(x.title)} 관심 대회 저장">${BOOKMARK}</button></li>`;
   }
   let schedulePeriod = 'upcoming', scheduleLimit = 50;

@@ -1,9 +1,9 @@
-import { airping, iping } from './sources.mjs';
-const names = ['아이핑', '에어핑'];
+import { airping, iping, tagro } from './sources.mjs';
+const names = ['아이핑', '에어핑', '타그로코리아'];
 async function readSources() {
-  const results = await Promise.allSettled([iping(), airping()]);
+  const results = await Promise.allSettled([iping(), airping(), tagro()]);
   return {
-    scope: 'national', checkedAt: new Date().toISOString(),
+    scope: 'national', sources: names, checkedAt: new Date().toISOString(),
     failed: names.filter((_, i) => results[i].status === 'rejected'),
     list: results.flatMap(r => r.status === 'fulfilled' ? r.value : [])
   };
@@ -20,3 +20,4 @@ Deno.serve(async req => {
   }
   return new Response(JSON.stringify(cache), {status: cache.failed.length === names.length ? 503 : 200, headers});
 });
+
