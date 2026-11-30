@@ -462,7 +462,7 @@
     const source = past ? pastSchedule(today) : upcoming;
     const list = source.filter(x => !region || x.city === region);
     const groups = new Map(); for (const x of list) { const g = past ? `${x.d.slice(0, 4)}년 ${Number(x.d.slice(5, 7))}월` : groupName(x, now); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); }
-    const body = list.length ? [...groups].map(([g, xs]) => `<h3 class="sch-group">${h(g)}</h3><ul class="sch-list">${xs.map(x => row(x, g === '이번 주', mine.has(x.id))).join('')}</ul>`).join('')
+    const body = list.length ? [...groups].map(([g, xs]) => `<h3 class="sch-group">${h(g)}<span>${xs.length}개 대회</span></h3><ul class="sch-list">${xs.map(x => row(x, g === '이번 주', mine.has(x.id))).join('')}</ul>`).join('')
       : `<div class="sch-empty"><p><b>${h(region || '강원')} 지역에 ${past ? '지난' : '예정된'} 대회가 없어요.</b></p>
           ${!past ? '<p>확인된 새 대회가 있으면 이곳에 표시해요.</p><button type="button" class="period-action" data-period="past">지난 대회 보기 →</button>' : ''}
           ${region ? '<button type="button" class="btn" data-region-all>전체 지역 보기</button>' : ''}</div>`;
