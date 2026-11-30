@@ -220,7 +220,6 @@
   let installEvt = null;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; const b = $('installBtn'); if (b) b.hidden = false; });
   function more() {
-    const d = state.data.summary && state.data.summary.generatedAt;
     $('more').innerHTML = `<h2>${state.admin ? '관리' : '더보기'}</h2>
       <section class="card2"><h3>홈 화면에 설치</h3><p class="sub">설치하면 아이콘을 눌러 바로 열 수 있어요.<br>안드로이드(크롬·삼성 인터넷): 메뉴 → "홈 화면에 추가"<br>아이폰(사파리): 공유 버튼 → "홈 화면에 추가"</p><button type="button" class="btn primary" id="installBtn" ${installEvt ? '' : 'hidden'}>앱 설치</button></section>
       ${state.admin ? `<section class="card2"><h3>접수 명단 검사</h3><p class="sub">타그로코리아·아이핑·에어핑 대회 링크를 넣으면 강원 선수의 신청 부수를 검사해요.</p>
@@ -229,9 +228,7 @@
         <label class="check"><input type="checkbox" id="lOpen" checked> 선~3부는 오픈부수라 참고만</label>
         <button class="btn primary big" type="submit">검사하기</button><p class="msg" id="lMsg" role="status"></p></form><div id="lOut"></div></section>
       <section class="card2"><h3>판정 정확도</h3><button type="button" class="btn" id="accBtn">기록 불러오기</button><div id="accOut"></div></section>` : ''}
-      <section class="card2"><h3>대회 요강</h3><p class="sub">모아 둔 대회 요강을 조건별로 정리했어요. 대회일정에서 대회 이름을 눌러도 요강이 나와요.</p><a class="btn" href="#rules">요강 조건 정리 보기</a></section>
-      <section class="card2"><h3>데이터</h3><p class="sub">선수 데이터 기준: ${h(d ? String(d).slice(0, 10) : '알 수 없음')} · 대회 ${Object.keys(state.data.tours || {}).length}건 · 판정은 참고용이고 최종 판단은 대회 운영진이 해요.</p>
-      <button type="button" class="btn" id="outBtn">이 기기에서 나가기 (저장 데이터 삭제)</button></section>`;
+      <button type="button" class="btn quiet" id="outBtn">이 기기에서 나가기</button>`;
     $('installBtn').addEventListener('click', async () => { if (installEvt) { installEvt.prompt(); installEvt = null; $('installBtn').hidden = true; } });
     $('outBtn').addEventListener('click', e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 나가요'; return; } logout(); });
     if (state.admin) { $('lform').addEventListener('submit', checkList); $('accBtn').addEventListener('click', accuracy); }
@@ -280,6 +277,8 @@
   };
   async function fetchList(url, progress) {
     const idx = await api('entry_index', { url });
+    if (largeOnly(idx.title)) throw Object.assign(new Error('large'), { code: 'large' });
+    idx.pages = idx.pages.filter(x => !/라지볼/.test(x.label)); // 라지볼 종목은 부수 체계가 달라 빼고 읽는다
     if (!idx.pages.length) throw Object.assign(new Error('no_list'), { code: 'no_list' });
     const list = []; let failed = 0;
     for (let i = 0; i < idx.pages.length; i += 8) {
@@ -291,12 +290,12 @@
     if (!list.length) throw Object.assign(new Error('no_list'), { code: 'no_list' });
     return { title: idx.title, list, note: failed ? `${idx.pages.length}쪽 중 ${failed}쪽은 읽지 못했어요. 다시 눌러 확인하세요.` : '' };
   }
-  const listErr = e => e.code === 'bad_url' ? '타그로코리아·아이핑·에어핑의 대회 링크만 거를 수 있어요.' : e.code === 'no_list' ? '명단에서 선수를 찾지 못했어요. 아직 명단이 공개되지 않았을 수 있어요.' : e.code === 'site' ? '대회 사이트가 응답하지 않아요. 잠시 뒤 다시 해 주세요.' : errText(e);
+  const listErr = e => e.code === 'large' ? '라지볼 대회는 거르지 않아요.' : e.code === 'bad_url' ? '타그로코리아·아이핑·에어핑의 대회 링크만 거를 수 있어요.' : e.code === 'no_list' ? '명단에서 선수를 찾지 못했어요. 아직 명단이 공개되지 않았을 수 있어요.' : e.code === 'site' ? '대회 사이트가 응답하지 않아요. 잠시 뒤 다시 해 주세요.' : errText(e);
   // 대회일정의 예정 대회도 검색 화면의 대회 목록에서 고를 수 있게 넣는다
   function addScheduled(data) {
     data.tours = data.tours || {};
     for (const x of (data.schedule && data.schedule.list) || []) {
-      if (!x.d) continue;
+      if (!x.d || largeOnly(x.title)) continue;
       if (data.tours[x.id]) data.tours[x.id].sched = 1;
       else data.tours[x.id] = { d: x.d, t: x.title, l: 'city', s: (x.types || []).includes('오픈') ? 'open' : 'local', u: x.url, sched: 1, y: (data.yogang || {})[x.id] ? 1 : 0 };
     }
@@ -390,13 +389,14 @@
   function sched() {
     const byId = new Map((state.data.schedule?.list || []).map(x => [x.id, x]));
     for (const x of liveRows) byId.set(x.id, { ...byId.get(x.id), ...x });
-    return [...byId.values()];
+    return [...byId.values()].filter(x => !largeOnly(x.title));
   }
   function syncTournamentChoices() {
     const today = ymd(new Date());
     addScheduled({tours:state.data.tours, schedule:{list:liveRows.filter(x => (x.e || x.d) >= today)}, yogang:state.data.yogang});
     if (!document.querySelector('[name="filter-tour"]:checked')) renderTour();
   }
+  function largeOnly(title) { return /라지볼/.test(title || '') && !/일반/.test(title); }
   async function refreshSources() {
     if (busy || document.hidden || state.view !== 'schedule' || Date.now() - lastAttempt < 60000) return;
     busy = true;
@@ -543,6 +543,12 @@
     } catch (e) { out.innerHTML = `<p class="empty">${h(errText(e))}</p>`; }
   }
 
+  // 위쪽 제목(점 포함)을 누르면 홈(검색·판정) 맨 위로 간다
+  document.querySelector('#app header h1').addEventListener('click', e => {
+    e.preventDefault();
+    if (location.hash !== '#search') location.hash = 'search';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   // ---- 시작 ----
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (/KAKAOTALK/i.test(navigator.userAgent || '')) $('kakao').hidden = false;
