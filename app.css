@@ -131,3 +131,8 @@ body:is(.court-home,.court-calendar) {
 .court-calendar .sch-empty {margin:22px 0 0;padding:34px 18px;background:#f6f8f3;border-radius:16px}
 .court-calendar .sch-empty .period-action {margin-top:8px}
 :is(.court-home,.court-calendar) #nav button[aria-current=page] svg {background:var(--court-lime);box-sizing:content-box;padding:2px 12px;border-radius:20px;width:22px;height:22px}
+
+.sch-pick{display:flex;align-items:center;gap:6px;min-height:44px;color:var(--navy);cursor:pointer}
+.sch-pick input{accent-color:#456500}
+.sch > .tourbox{grid-column:1/-1;width:100%;padding:12px;background:#f6f8f3;border-radius:12px}
+.sch > .tourbox > .tsel:first-child{display:none}
