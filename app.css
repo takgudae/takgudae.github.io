@@ -264,3 +264,15 @@ ul.disputes li{display:grid;gap:6px;padding:12px;border:1px solid var(--line);bo
 ul.disputes p{margin:0}ul.disputes .body{white-space:pre-wrap;word-break:break-word}
 ul.disputes summary{min-height:36px;cursor:pointer;font-size:15px}ul.disputes details ul{margin:4px 0 0;padding-left:18px;font-size:14px}
 ul.disputes .row{display:flex;gap:8px;flex-wrap:wrap}ul.disputes .row .btn{min-height:46px}
+
+/* 대회일정: 대회 구분과 장소 (2026-11-30) */
+.sch-main .sch-tags{margin:0 0 5px}
+.sch-tags .tg.kind{padding:3px 10px;border-radius:99px;border:1.5px solid transparent;font-size:13px;font-weight:700}
+.sch-tags .tg.kind-open{background:#fdefd6;color:#6e4106;border-color:#f2a33a}
+.sch-tags .tg.kind-local{background:#e3efd9;color:#234b22;border-color:#7fa866}
+.sch-tags .tg.kind-club{background:#eef0f2;color:#434b53;border-color:#c3cad1}
+.sch-place{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 8px;margin:5px 0 0;font-size:15px;line-height:1.45;color:var(--muted);word-break:keep-all;overflow-wrap:anywhere}
+.sch-place svg{flex:none;width:17px;height:17px;margin:2px -3px 0 0;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.sch-place .sch-hall{flex:0 1 auto;max-width:calc(100% - 22px)}
+.sch-days{white-space:nowrap}
+.sch-wait{font-size:14px}

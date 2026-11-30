@@ -714,14 +714,57 @@
     if (gap === 0) return '이번 달';
     return gap >= 12 ? `${d.getFullYear()}년 ${d.getMonth() + 1}월` : `${d.getMonth() + 1}월`;
   }
+  // ---- 장소와 대회 구분 ----
+  // 일정에 장소가 없는 대회는 대회 안내 페이지에서 읽어 와 기기에 7일 동안 기억한다
+  const VENUE_PAGE = /^https:\/\/(www\.)?(iping\.club\/\?id=\d+&pg=CV2?&m=3$|airping\.co\.kr\/04match\/|superstar\.kr\/open\/Do\.jsp\?)/;
+  const venueStore = (() => { try { const all = JSON.parse(ls.get('tw-venues') || '{}'); for (const k in all) if (Date.now() - all[k].at > 7 * 864e5) delete all[k]; return all; } catch (e) { return {}; } })();
+  const venueAsked = new Set(), venueWaiting = new Set();
+  const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9l8-5 8 5v12M9 21v-6h6v6M2 21h20"/></svg>';
+  const kindTag = kind => `<span class="tg kind kind-${kind}">${TW_EVENT.LABEL[kind]}</span>`;
+  function placeLine(x) {
+    const place = TW_EVENT.shortPlace(x.place || (venueStore[x.url] || {}).place);
+    const days = x.d && x.e && x.e > x.d ? Math.round((dateOf(x.e) - dateOf(x.d)) / 864e5) : 0;
+    const hall = place ? `${PIN}<span class="sch-hall">${h(place)}</span>` : venueWaiting.has(x.url) ? '<span class="sch-wait">장소 확인 중…</span>' : '';
+    const stay = days > 0 && days < 7 ? `<span class="sch-days">${days}박 ${days + 1}일</span>` : '';
+    return hall || stay ? `<p class="sch-place">${hall}${stay}</p>` : '';
+  }
+  async function fillVenues(list) {
+    const urls = [...new Set(list.filter(x => !x.place && VENUE_PAGE.test(x.url || '') && !venueStore[x.url] && !venueAsked.has(x.url)).map(x => x.url))].slice(0, 40);
+    if (!urls.length) return;
+    // 화면 전체를 다시 그리지 않고 해당 줄의 장소와 구분만 바꾼다 (고르던 목록이 닫히지 않게)
+    const update = () => {
+      for (const li of document.querySelectorAll('#schedule .sch[data-u]')) {
+        const x = list.find(v => v.url === li.dataset.u); if (!x || !urls.includes(x.url)) continue;
+        li.querySelector('.sch-place')?.remove();
+        li.querySelector('.sch-name').insertAdjacentHTML('afterend', placeLine(x));
+        const kind = TW_EVENT.kindOf(x, (venueStore[x.url] || {}).kind);
+        if (!kind) continue;
+        if (!li.querySelector('.sch-tags')) li.querySelector('.sch-name').insertAdjacentHTML('beforebegin', '<p class="sch-tags"></p>');
+        const tags = li.querySelector('.sch-tags');
+        tags.querySelector('.kind')?.remove();
+        tags.querySelector('.tg-open')?.remove();
+        tags.insertAdjacentHTML('afterbegin', kindTag(kind));
+      }
+    };
+    urls.forEach(u => { venueAsked.add(u); venueWaiting.add(u); });
+    update();
+    try {
+      const { venues } = await api('venues', { urls });
+      for (const [u, v] of Object.entries(venues || {})) venueStore[u] = { ...v, at: Date.now() };
+      ls.set('tw-venues', JSON.stringify(venueStore));
+    } catch (e) {} // 못 읽으면 장소 줄만 비워 두고, 다음에 앱을 열 때 다시 묻는다
+    urls.forEach(u => venueWaiting.delete(u));
+    update();
+  }
   function row(x, week, fav) {
     const d = x.d ? dateOf(x.d) : null;
     const name = /^(?:https:\/\/|http:\/\/www\.ttplay\.co\.kr\/sports\/)/i.test(x.url || '') ? `<a class="sch-name" href="${h(x.url)}" target="_blank" rel="noopener">${h(x.title)}</a>` : `<span class="sch-name">${h(x.title)}</span>`;
     const cls = { '부수제': 'div', '오픈': 'open', '단체전': 'team' };
-    const tags = (x.types || []).map(t => `<span class="tg tg-${cls[t] || 'team'}">${h(t)}</span>`).join('') +
+    const kind = TW_EVENT.kindOf(x, (venueStore[x.url] || {}).kind);
+    const tags = (kind ? kindTag(kind) : '') + (x.types || []).filter(t => !(kind && t === '오픈')).map(t => `<span class="tg tg-${cls[t] || 'team'}">${h(t)}</span>`).join('') +
       (!largeOnly(x.title) && x.entries && x.entries.length ? `<a class="tg tg-check" href="#check-${h(x.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.500V19M10 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM15.500 9l2 2 3.500-4"/></svg>명단 판정 가능</a>` : '');
-    return `<li class="sch${week ? ' week' : ''}"><div class="sch-date">${d ? `<span>${d.getMonth() + 1}월</span><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span>` : '<span>미정</span>'}</div>
-      <div class="sch-main">${name}${tags ? `<p class="sch-tags">${tags}</p>` : ''}${!largeOnly(x.title) && state.data.tours[x.id] && rosterSupported(x.url) ? `<label class="sch-pick"><input type="radio" name="filter-tour" value="${h(x.id)}"><span>신청 명단 확인</span></label>` : ''}</div>
+    return `<li class="sch${week ? ' week' : ''}" data-u="${h(x.url || '')}"><div class="sch-date">${d ? `<span>${d.getMonth() + 1}월</span><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span>` : '<span>미정</span>'}</div>
+      <div class="sch-main">${tags ? `<p class="sch-tags">${tags}</p>` : ''}${name}${placeLine(x)}${!largeOnly(x.title) && state.data.tours[x.id] && rosterSupported(x.url) ? `<label class="sch-pick"><input type="radio" name="filter-tour" value="${h(x.id)}"><span>신청 명단 확인</span></label>` : ''}</div>
       <button type="button" class="sch-fav" data-fav="${h(x.id)}" data-aliases="${h(JSON.stringify(x.aliases || [x.id]))}" aria-pressed="${fav}" aria-label="${h(x.title)} 관심 대회 저장">${BOOKMARK}</button></li>`;
   }
   let schedulePeriod = 'upcoming', scheduleLimit = 50;
@@ -766,6 +809,7 @@
     const list = events.filter(x => TW_AREA.matches(x, region));
     const groups = new Map(); for (const x of list) { const g = past ? `${x.d.slice(0, 4)}년 ${Number(x.d.slice(5, 7))}월` : groupName(x, now); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); }
     let remaining = scheduleLimit;
+    if (!past) setTimeout(() => fillVenues(list.slice(0, scheduleLimit)), 0);
     const body = list.length ? [...groups].map(([g, xs]) => { const visible = xs.slice(0, remaining); remaining -= visible.length; if (!visible.length) return ''; return `<h3 class="sch-group">${h(g)}<span>${xs.length}개 대회</span></h3><ul class="sch-list">${visible.map(x => row(x, g === '이번 주', (x.aliases || [x.id]).some(id => mine.has(id)))).join('')}</ul>`; }).join('')
       : `<div class="sch-empty"><p><b>${h(region || '전국')} 지역에 ${past ? '지난' : '예정된'} 대회가 없어요.</b></p>
           ${!past ? '<p>확인된 새 대회가 있으면 이곳에 표시해요.</p><button type="button" class="period-action" data-period="past">지난 대회 보기 →</button>' : ''}
