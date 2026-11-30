@@ -121,6 +121,8 @@
     state.view = VIEWS.includes(v) ? v : 'search';
     for (const x of VIEWS) $('view-' + x).hidden = x !== state.view;
     for (const b of $('nav').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.view === (TAB[state.view] || state.view) ? 'page' : 'false');
+    document.body.classList.toggle('court-home', state.view === 'search');
+    document.body.classList.toggle('court-calendar', state.view === 'schedule');
     document.body.classList.toggle('sched', state.view === 'schedule' || state.view === 'check');
     if (state.view === 'schedule') schedule();
     if (state.view === 'check') checkView(arg);
@@ -394,25 +396,51 @@
     const cls = { '부수제': 'div', '오픈': 'open', '단체전': 'team' };
     const tags = (x.types || []).map(t => `<span class="tg tg-${cls[t] || 'team'}">${h(t)}</span>`).join('') +
       (x.entries && x.entries.length ? `<a class="tg tg-check" href="#check-${h(x.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.500V19M10 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM15.500 9l2 2 3.500-4"/></svg>명단 판정 가능</a>` : '');
-    return `<li class="sch${week ? ' week' : ''}"><div class="sch-date">${d ? `<b>${d.getDate()}</b><span>${WD[d.getDay()]}</span>` : '<span>미정</span>'}</div>
-      <div class="sch-main">${name}<p class="sch-place">${h(x.place || '장소 미정')}${nights ? ` · ${nights}박 ${nights + 1}일` : ''}</p>${tags ? `<p class="sch-tags">${tags}</p>` : ''}</div>
+    return `<li class="sch${week ? ' week' : ''}"><div class="sch-date">${d ? `<span>${d.getMonth() + 1}월</span><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span>` : '<span>미정</span>'}</div>
+      <div class="sch-main">${name}<p class="sch-place">${h([x.city, x.place].filter(Boolean).filter((v,i,a) => a.indexOf(v) === i).join(' · ') || '장소 미정')}${nights ? ` · ${nights}박 ${nights + 1}일` : ''}</p>${tags ? `<p class="sch-tags">${tags}</p>` : ''}</div>
       <button type="button" class="sch-fav" data-fav="${h(x.id)}" aria-pressed="${fav}" aria-label="${h(x.title)} 관심 대회 저장">${BOOKMARK}</button></li>`;
+  }
+  let schedulePeriod = 'upcoming';
+  function pastSchedule(today) {
+    const archived = new Map();
+    for (const [id, tour] of tourChoices()) {
+      if (!tour.d || tour.d >= today) continue;
+      const title = tour.t || '';
+      const cities = CITIES.filter(city => title.includes(city));
+      archived.set(id, { id, title, d: tour.d, url: tour.u, city: tour.city || (cities.length === 1 ? cities[0] : '') });
+    }
+    for (const item of sched()) {
+      if (item.d && (item.e || item.d) < today) archived.set(item.id, { ...archived.get(item.id), ...item });
+      else archived.delete(item.id);
+    }
+    return [...archived.values()].sort((a, b) => b.d.localeCompare(a.d));
   }
   function schedule() {
     const now = new Date(); now.setHours(0, 0, 0, 0);
     const today = ymd(now), region = ls.get('tw-region'), mine = favs();
     const upcoming = sched().filter(x => !x.d || (x.e || x.d) >= today).sort((a, b) => (a.d || '9999').localeCompare(b.d || '9999'));
-    const list = upcoming.filter(x => !region || x.city === region);
-    const groups = new Map(); for (const x of list) { const g = groupName(x, now); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); }
+    const past = schedulePeriod === 'past';
+    const source = past ? pastSchedule(today) : upcoming;
+    const list = source.filter(x => !region || x.city === region);
+    const groups = new Map(); for (const x of list) { const g = past ? `${x.d.slice(0, 4)}년 ${Number(x.d.slice(5, 7))}월` : groupName(x, now); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); }
     const body = list.length ? [...groups].map(([g, xs]) => `<h3 class="sch-group">${h(g)}</h3><ul class="sch-list">${xs.map(x => row(x, g === '이번 주', mine.has(x.id))).join('')}</ul>`).join('')
-      : upcoming.length ? `<div class="sch-empty"><p><b>${h(region)}에 예정된 대회가 없어요.</b></p><button type="button" class="btn primary" data-region-all>전체 지역 보기</button></div>`
-      : '<div class="sch-empty"><p><b>예정된 강원 대회가 아직 없어요.</b></p><p>대회 사이트에 새 대회가 올라오면 매주 월요일 갱신 때 여기에 추가돼요.</p></div>';
+      : `<div class="sch-empty"><p><b>${h(region || '강원')} 지역에 ${past ? '지난' : '예정된'} 대회가 없어요.</b></p>
+          ${!past ? '<p>새 대회 일정은 매주 월요일에 갱신해요.</p><button type="button" class="period-action" data-period="past">지난 대회 보기 →</button>' : ''}
+          ${region ? '<button type="button" class="btn" data-region-all>전체 지역 보기</button>' : ''}</div>`;
     const sc = state.data.schedule || {};
-    $('schedule').innerHTML = `<div class="sch-head"><h2>대회일정</h2><label class="sch-region"><span class="sr">지역 고르기</span><select id="schRegion"><option value="">전체</option>${CITIES.map(c => `<option${c === region ? ' selected' : ''}>${c}</option>`).join('')}</select></label></div>${body}
+    $('schedule').innerHTML = `<div class="sch-head"><h2>대회일정</h2><label class="sch-region"><span class="sr">지역 고르기</span><select id="schRegion"><option value="">전체</option>${CITIES.map(c => `<option${c === region ? ' selected' : ''}>${c}</option>`).join('')}</select></label></div>
+      <div class="period-switch" aria-label="대회 기간"><button type="button" data-period="upcoming" aria-pressed="${!past}">예정 대회</button><button type="button" data-period="past" aria-pressed="${past}">지난 대회</button></div>${body}
       <p class="sch-foot">${sc.checkedAt ? `${h(sc.checkedAt.slice(5).replace('-', '.'))} 확인` : '확인 날짜 없음'} · 타그로코리아·아이핑·에어핑에서 모아요.${(sc.failed || []).length ? ` 이번에 ${h(sc.failed.join(', '))}는 확인하지 못했어요.` : ''} 정확한 일정은 주최 측 공지를 보세요.</p>`;
   }
   $('schedule').addEventListener('change', e => { if (e.target.id === 'schRegion') { ls.set('tw-region', e.target.value); schedule(); $('schRegion').focus(); } });
   $('schedule').addEventListener('click', e => {
+    const period = e.target.closest('[data-period]');
+    if (period) {
+      schedulePeriod = period.dataset.period;
+      schedule();
+      $('schedule').querySelector('.period-switch [aria-pressed="true"]').focus();
+      return;
+    }
     if (e.target.closest('[data-region-all]')) { ls.set('tw-region', ''); schedule(); return; }
     const b = e.target.closest('[data-fav]'); if (!b) return;
     const set = favs(), id = b.dataset.fav, on = !set.has(id); if (on) set.add(id); else set.delete(id);

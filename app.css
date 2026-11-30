@@ -86,3 +86,48 @@ a.tg-check::after{content:"";position:absolute;inset:-5px -2px}
 .linkbox{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px}
 .kopts{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:15px}.kopts select{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:500 16px var(--fb);padding:0 8px}
 #kOut{display:grid;gap:8px}#kOut:empty{display:none}.warn{margin:0;background:var(--gold-bg);color:var(--gold);border-radius:10px;padding:8px 12px;font-size:14px}
+
+/* Court theme is scoped to the two tournament surfaces. */
+body:is(.court-home,.court-calendar) {
+  --court-lime: #d1fa43;
+  --bg: #fff; --surface: #fff; --fg: #19221a; --muted: #566257;
+  --line: #dce2d9; --navy: #263b26; --down: #385532; --down-bg: #edf3e6;
+  --fg-strong: #19221a; --table: #244b35;
+  background: white; color: var(--fg); color-scheme: light;
+}
+.court-home header {background: white; color: var(--fg)}
+.court-home header::after {display:none}
+.court-home .wrap,.court-calendar .page {padding-inline:20px}
+.court-home header .wrap {padding-block:20px 15px}
+.court-home h1 {display:flex;align-items:center;gap:9px;font:800 21px/1.2 var(--fb);letter-spacing:-.045em}
+.court-home h1::before {content:"";width:13px;height:13px;background:var(--court-lime);border:2px solid #1e3524;border-radius:50%}
+.court-hero {display:flex;align-items:flex-end;min-height:clamp(132px,32vw,214px);padding:18px;margin:0 0 21px;border-radius:16px;
+  background:linear-gradient(85deg,rgba(15,33,23,.81),transparent 76%),url(court.jpg) center 63%/cover}
+.court-hero h2 {font:800 clamp(26px,5vw,38px)/1.2 var(--fb);letter-spacing:-.05em;color:white;margin:0}
+.court-home .tourbox {gap:8px;margin:0}
+.court-home .tsel span {font-weight:700;color:var(--fg)}
+.court-home #photoTour {background:#f6f8f3;color:var(--fg);border-color:var(--line)}
+.court-home .stickybar {position:static;margin:0;padding:10px 0 0;border:0}
+.court-home #q {font-size:16px;background:white}
+.court-home #photoBtns {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
+.court-home .photobtn,.court-home .photoalt {min-height:50px;border-radius:12px;font:700 15px var(--fb);text-decoration:none}
+.court-home .photobtn {background:var(--court-lime);color:#1c2a0b}
+.court-home .photoalt {width:100%;border:1px solid var(--line);color:var(--fg)}
+.court-links {display:grid;margin-top:24px;border-top:1px solid var(--line)}
+.court-links a {width:100%;display:flex;align-items:center;gap:10px;min-height:51px;border-bottom:1px solid var(--line);color:var(--fg);font-weight:650;text-decoration:none}
+.court-links a::after {content:"›";margin-left:auto;color:var(--muted);font-size:22px}
+.court-links svg {width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.6}
+.period-switch {display:inline-flex;border-radius:24px;background:#f1f4ef;padding:3px;margin:18px 0 0}
+.period-switch button,.period-action {cursor:pointer;color:var(--fg);font:700 15px var(--fb);background:transparent;border:0;padding:10px 17px;border-radius:24px;min-height:44px}
+.period-switch button {flex:1}
+.period-switch [aria-pressed=true],.period-action {background:var(--court-lime)}
+.court-calendar .sch-group {margin:24px 0 6px;color:var(--muted)}
+.court-calendar .sch-name {display:block;overflow:visible;line-height:1.45}
+.court-calendar .sch-main {border:0;padding-left:4px}
+.court-calendar .sch-date {background:#f0f5e9;color:#223521;padding:6px 3px;border-radius:9px}
+.court-calendar .sch-date span {font-size:12px}
+.court-calendar .sch-date b {font-size:25px}
+.court-calendar .sch-head h2 {font-size:28px}
+.court-calendar .sch-empty {margin:22px 0 0;padding:34px 18px;background:#f6f8f3;border-radius:16px}
+.court-calendar .sch-empty .period-action {margin-top:8px}
+:is(.court-home,.court-calendar) #nav button[aria-current=page] svg {background:var(--court-lime);box-sizing:content-box;padding:2px 12px;border-radius:20px;width:22px;height:22px}
