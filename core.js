@@ -273,7 +273,7 @@ let photoSel = { t: '', g: '', d: '' };
 try { const s = JSON.parse(localStorage.getItem(TKEY) || 'null'); if (s && typeof s.t === 'string') photoSel = { t: s.t, g: s.g || '', d: s.d || '' }; } catch (e) {}
 function tourChoices(now = Date.now()) {
   const since = new Date(now - 60 * 86400000).toISOString().slice(0, 10);
-  return Object.entries(DATA.tours).filter(([id, t]) => t.rule || (/^[AIT]\d+$/.test(id) && t.y && t.d >= since && !/라지볼/.test(t.t))).sort((a, b) => b[1].d.localeCompare(a[1].d));
+  return Object.entries(DATA.tours).filter(([id, t]) => t.rule || t.sched || (/^[AIT]\d+$/.test(id) && t.y && t.d >= since && !/라지볼/.test(t.t))).sort((a, b) => b[1].d.localeCompare(a[1].d));
 }
 function curRule() {
   const t = DATA.tours[photoSel.t]; if (!t) return null;
@@ -284,7 +284,10 @@ function curRule() {
 function renderTour() {
   const list = tourChoices();
   if (!list.some(([id]) => id === photoSel.t)) photoSel = { t: '', g: '', d: '' };
-  $id('photoTour').innerHTML = '<option value="">대회 선택 안 함 (기본 기준)</option>' + list.map(([id, t]) => `<option value="${esc(id)}"${id === photoSel.t ? ' selected' : ''}>${esc(t.d.slice(5).replace('-', '.') + ' ' + t.t.replace(/^\[[^\]]*\]\s*/, '') + (t.rule ? '' : ' (규정 미정리)'))}</option>`).join('');
+  const today = new Date().toISOString().slice(0, 10);
+  const opt = ([id, t]) => `<option value="${esc(id)}"${id === photoSel.t ? ' selected' : ''}>${esc(t.d.slice(5).replace('-', '.') + ' ' + t.t.replace(/^[[^]]*]s*/, '') + (t.rule ? '' : ' (규정 미정리)'))}</option>`;
+  const group = (label, xs) => xs.length ? `<optgroup label="${label}">${xs.map(opt).join('')}</optgroup>` : '';
+  $id('photoTour').innerHTML = '<option value="">대회 선택 안 함 (기본 기준)</option>' + group('예정 대회', list.filter(([, t]) => t.d >= today).reverse()) + group('지난 대회', list.filter(([, t]) => t.d < today));
   const r = curRule(), t = r && DATA.tours[r.tid];
   $id('photoTourInfo').innerHTML = r ? `<b>${esc(r.text)}</b>${r.femText ? `<div>여자: ${esc(r.femText)}</div>` : ''}${r.notes.map(n => `<div>· ${esc(n)}</div>`).join('')}<span>요강에서 옮긴 요약이에요. ${t.u ? `<a href="${esc(t.u)}" target="_blank" rel="noopener">대회 페이지</a>` : ''}${t.y ? ` · <a href="data/yogang/${esc(r.tid)}.txt" target="_blank">요강 보기</a>` : ''}</span>` : '';
   const groups = (r && r.groups) || [];

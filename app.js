@@ -104,9 +104,10 @@
     if (state.booted) return;
     state.booted = true; state.data = pack.data; state.version = pack.version;
     window.__DATA = pack.data;
+    addScheduled(pack.data);
     show('app');
     const s = document.createElement('script'); s.src = 'core.js';
-    s.onload = () => { document.body.classList.add('ready'); route(); };
+    s.onload = () => { document.body.classList.add('ready'); linkBox(); route(); };
     s.onerror = () => banner('화면을 불러오지 못했어요.', '다시 열기', () => location.reload());
     document.body.appendChild(s);
     $('nav').querySelector('[data-view="more"] span').textContent = state.admin ? '관리' : '더보기';
@@ -240,7 +241,13 @@
     if (!url) { msg.textContent = '대회 링크를 넣어 주세요.'; return; }
     msg.textContent = '명단을 가져오고 있어요…'; out.innerHTML = '';
     let r;
-    try { r = await api('tagro', { url }); } catch (err) { msg.textContent = err.code === 'bad_url' ? '타그로코리아 대회 링크만 검사할 수 있어요.' : errText(err); return; }
+    try { r = await fetchList(url); } catch (err) { msg.textContent = listErr(err); return; }
+    msg.textContent = '';
+    out.innerHTML = judgedHtml(judgeEntries(r.list, Number($('lFem').value), $('lOpen').checked), r.title || '대회');
+  }
+  // 타그로코리아 대회 링크 → 신청자 [소속, 이름, 신청부수] 목록
+  async function fetchList(url) {
+    const r = await api('tagro', { url });
     const doc = new DOMParser().parseFromString(r.html, 'text/html');
     const list = [];
     for (const tr of doc.querySelectorAll('tr')) {
@@ -248,11 +255,59 @@
       if (td.length < 3 || !/^\d+$/.test(td[0])) continue;
       for (const x of td[2].split(',')) { const m = x.trim().match(/^([가-힣]{2,4})\s*\(([^)]*)\)$/); if (m) list.push([td[1], m[1], m[2].trim()]); }
     }
-    if (!list.length) { msg.textContent = '명단에서 선수를 찾지 못했어요. 아직 명단이 공개되지 않았을 수 있어요.'; return; }
-    msg.textContent = '';
-    out.innerHTML = judgedHtml(judgeEntries(list, Number($('lFem').value), $('lOpen').checked), r.title || '대회');
+    if (!list.length) throw Object.assign(new Error('no_list'), { code: 'no_list' });
+    return { title: r.title, list };
   }
-  function judgeEntries(list, fem, openLow) {
+  const listErr = e => e.code === 'bad_url' ? '타그로코리아 대회 링크만 거를 수 있어요.' : e.code === 'no_list' ? '명단에서 선수를 찾지 못했어요. 아직 명단이 공개되지 않았을 수 있어요.' : errText(e);
+  // 대회일정의 예정 대회도 검색 화면의 대회 목록에서 고를 수 있게 넣는다
+  function addScheduled(data) {
+    data.tours = data.tours || {};
+    for (const x of (data.schedule && data.schedule.list) || []) {
+      if (!x.d) continue;
+      if (data.tours[x.id]) data.tours[x.id].sched = 1;
+      else data.tours[x.id] = { d: x.d, t: x.title, l: 'city', s: (x.types || []).includes('오픈') ? 'open' : 'local', u: x.url, sched: 1, y: (data.yogang || {})[x.id] ? 1 : 0 };
+    }
+  }
+  // 검색 화면: 대회를 고르고 접수 명단 링크를 붙여 넣으면 1차로 거른다 (서버가 명단 가져오기를 관리자에게만 허용)
+  function linkBox() {
+    if (!state.admin || !$('photoDivWrap')) return;
+    $('photoDivWrap').insertAdjacentHTML('afterend', `<form class="linkbox form" id="kForm">
+      <label class="field"><span>접수 명단 링크</span><input id="kUrl" type="url" inputmode="url" autocomplete="off" placeholder="타그로코리아 대회 링크 붙여넣기"></label>
+      <div class="kopts" id="kOpts"><label>여자 환산 <select id="kFem"><option value="0">없음</option><option value="1">+1</option><option value="2">+2</option><option value="3">+3</option></select></label><label class="check"><input type="checkbox" id="kOpen" checked> 선~3부는 참고만</label></div>
+      <p class="msg" id="kHow"></p>
+      <button class="btn primary big" type="submit">1차 거르기</button><p class="msg" id="kMsg" role="status"></p><div id="kOut"></div></form>`);
+    let got = null, showAll = false;
+    const draw = () => {
+      const rule = curRule(), grp = rule && rule.grp;
+      $('kOpts').hidden = !!grp;
+      $('kHow').textContent = grp ? `"${grp.n}"의 요강 조건으로 걸러요.${grp.pairMin ? ' 팀 부수합은 여기서 확인하지 않아요.' : ''}` : rule && rule.groups && rule.groups.length ? '위에서 부를 고르면 그 부의 요강 조건으로 걸러요. 지금은 협회 등록부수와 비교해요.' : rule ? '이 대회는 부별 조건이 없어 협회 등록부수와 비교해요.' : '대회를 고르면 그 대회 기준으로 걸러요. 지금은 협회 등록부수와 비교해요.';
+      if (!got) { $('kOut').innerHTML = ''; return; }
+      const norm = s => String(s || '').replace(/제\s*\d+\s*회|\d{4}년?|\([^)]*\)|[^가-힣]/g, '');
+      const p = norm(rule && rule.title), q = norm(got.title);
+      const warn = p && q && !p.includes(q) && !q.includes(p) ? `<p class="warn">고른 대회와 링크의 대회 이름이 달라요. 링크: ${h(got.title)}</p>` : '';
+      $('kOut').innerHTML = warn + judgedHtml(judgeEntries(got.list, Number($('kFem').value), $('kOpen').checked, rule), got.title, !showAll);
+    };
+    const pick = () => {
+      const rule = curRule(); $('kFem').value = String(rule && rule.fem && rule.fem.length ? Math.max(...rule.fem) : 3);
+      const x = sched().find(v => v.id === photoSel.t);
+      if (x && /tagrokorea\.co\.kr/.test(x.url || '') && !$('kUrl').value) $('kUrl').value = x.url;
+      draw();
+    };
+    for (const id of ['photoTour', 'photoDiv']) $(id).addEventListener('change', id === 'photoTour' ? pick : draw);
+    $('kFem').addEventListener('change', draw); $('kOpen').addEventListener('change', draw);
+    $('kUrl').addEventListener('input', () => { got = null; $('kOut').innerHTML = ''; $('kMsg').textContent = ''; });
+    $('kOut').addEventListener('click', e => { if (e.target.closest('[data-all]')) { showAll = !showAll; draw(); } });
+    $('kForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const url = $('kUrl').value.trim(); if (!/^https?:\/\//.test(url)) { $('kMsg').textContent = '대회 링크를 붙여 넣어 주세요.'; return; }
+      const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; $('kMsg').textContent = '명단을 가져오고 있어요…'; got = null; showAll = false; draw();
+      try { got = await fetchList(url); $('kMsg').textContent = ''; draw(); }
+      catch (err) { $('kMsg').textContent = listErr(err); }
+      finally { btn.disabled = false; }
+    });
+    pick();
+  }
+  function judgeEntries(list, fem, openLow, sel) {
     const byKey = new Map();
     for (const [org, name, raw] of list) { const k = name + '|' + org; if (!byKey.has(k)) byKey.set(k, { name, org, raws: [] }); if (!byKey.get(k).raws.includes(raw)) byKey.get(k).raws.push(raw); }
     const GW = /강원|춘천|원주|강릉|동해|태백|속초|삼척|홍천|횡성|영월|평창|정선|철원|화천|양구|인제|양양|고성/;
@@ -263,18 +318,25 @@
       if (!ch.confirmed && !gw) { nameOnly++; continue; }
       const c = cands[ch.i !== null ? ch.i : 0];
       const divs = p.raws.map(x => parseDiv(x)).filter(x => x !== null), worst = divs.length ? Math.max(...divs) : null;
-      const rule = openLow && worst !== null && worst <= 3 ? { basis: 'open', fem: [], group: '' } : { basis: 'local', fem: fem ? [fem] : [], group: 'mix' };
-      rows.push({ p, c, res: judge(c, worst, ch.confirmed, Date.now(), rule) });
+      let res;
+      if (sel && sel.grp) res = eligible(c, sel, sel.grp, worst, ch.confirmed); // 고른 부의 요강 조건
+      else {
+        const basis = sel && sel.basis ? (sel.basis === 'reg' ? 'local' : sel.basis) : 'local';
+        const rule = openLow && worst !== null && worst <= 3 ? { basis: 'open', fem: [], group: '' } : { basis, fem: fem ? [fem] : [], group: 'mix' };
+        res = judge(c, worst, ch.confirmed, Date.now(), rule);
+      }
+      rows.push({ p, c, res });
     }
-    const ORDER = ['unfit', 'bad', 'check', 'nodiv', 'ok', 'unknown', 'ref'];
+    const ORDER = ['unfit', 'bad', 'check', 'nodiv', 'pick', 'fit', 'ok', 'unknown', 'ref'];
     rows.sort((a, b) => ORDER.indexOf(a.res.v) - ORDER.indexOf(b.res.v) || a.p.org.localeCompare(b.p.org, 'ko'));
     return { rows, people: byKey.size, nameOnly, none };
   }
-  function judgedHtml({ rows, people, nameOnly, none }, title) {
+  function judgedHtml({ rows, people, nameOnly, none }, title, flaggedOnly) {
     const count = k => rows.filter(x => x.res.v === k).length;
-    return `<p class="sum">${title ? `<b>${h(title)}</b><br>` : ''}신청 ${people}명 · 강원 기록 있는 선수 ${rows.length}명 · 부적합 의심 ${count('bad') + count('unfit')} · 확인 필요 ${count('check')} · 문제 안 보임 ${count('ok')} · 강원 기록 없음 ${none} · 이름만 같음 ${nameOnly}</p>` +
-      rows.map(({ p, c, res }) => `<div class="verdict v-${res.v}"><div class="vhead"><span class="badge v-${res.v}">${h(VLABEL[res.v])}</span><b>${h(p.name)}</b><small>${h(p.org)} · 신청 ${h(p.raws.join('·'))}${c.reg ? ' · 협회 ' + h(c.reg.region + ' ' + dv(c.reg.div)) : ''}</small></div><ul>${(p.raws.length > 1 ? ['같은 소속에 이 이름이 여러 부수로 있어요. 두 사람인지 확인하세요'] : []).concat(res.why).map(w => `<li>${h(w)}</li>`).join('')}</ul></div>`).join('') +
-      '<p class="sub">강원 자료만으로 본 참고 결과예요. 저장되지 않아요.</p>';
+    return `<p class="sum">${title ? `<b>${h(title)}</b><br>` : ''}신청 ${people}명 · 강원 기록 있는 선수 ${rows.length}명 · 부적합·의심 ${count('bad') + count('unfit')} · 확인 필요 ${count('check')} · 적합·문제 안 보임 ${count('ok') + count('fit')} · 강원 기록 없음 ${none} · 이름만 같음 ${nameOnly}</p>` +
+      rows.filter(x => !flaggedOnly || ['unfit', 'bad', 'check', 'nodiv', 'pick'].includes(x.res.v)).map(({ p, c, res }) => `<div class="verdict v-${res.v}"><div class="vhead"><span class="badge v-${res.v}">${h(VLABEL[res.v])}</span><b>${h(p.name)}</b><small>${h(p.org)} · 신청 ${h(p.raws.join('·'))}${c.reg ? ' · 협회 ' + h(c.reg.region + ' ' + dv(c.reg.div)) : ''}</small></div><ul>${(p.raws.length > 1 ? ['같은 소속에 이 이름이 여러 부수로 있어요. 두 사람인지 확인하세요'] : []).concat(res.why).map(w => `<li>${h(w.replace('오더지에 적힌', '신청한').replace('적힌 부수', '신청 부수').replace('로 적힘', '로 신청'))}</li>`).join('')}</ul></div>`).join('') +
+      (flaggedOnly !== undefined ? `<button type="button" class="btn" data-all>${flaggedOnly ? '문제 안 보이는 선수까지 모두 보기' : '확인할 선수만 보기'}</button>` : '') +
+      '<p class="sub">강원 자료만으로 본 1차 참고 결과예요. 저장되지 않아요.</p>';
   }
 
   // ---- 대회일정 (타임라인) ----

@@ -82,3 +82,7 @@ a.tg-check::after{content:"";position:absolute;inset:-5px -2px}
 #view-check .page{gap:12px}#vOut{display:grid;gap:8px}#view-check h2{word-break:keep-all}
 .verdict.v-bad{border-color:var(--up)}
 #nav button[data-view=more] svg,#nav button[data-view=more][aria-current=page] svg{stroke-width:3}
+/* ---- 검색 화면: 접수 명단 1차 거르기 ---- */
+.linkbox{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px}
+.kopts{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:15px}.kopts select{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:500 16px var(--fb);padding:0 8px}
+#kOut{display:grid;gap:8px}#kOut:empty{display:none}.warn{margin:0;background:var(--gold-bg);color:var(--gold);border-radius:10px;padding:8px 12px;font-size:14px}
