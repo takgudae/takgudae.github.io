@@ -36,6 +36,9 @@ jobs:
       - name: Collect MYTT and TTPlay
         id: other
         continue-on-error: true
+        # MYTT omits the public Sectigo DV R36 intermediate in its TLS handshake.
+        env:
+          NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/scripts/sectigo-dv-r36.pem
         run: node --use-system-ca scripts/collect-mytt-ttplay.mjs
       - name: Publish snapshots
         run: |

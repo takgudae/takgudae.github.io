@@ -82,7 +82,8 @@ async function newttplay() {
 
 const results = await Promise.allSettled([mytt(), newttplay()]);
 for (const [i, result] of results.entries()) {
-  console.log(names[i], result.status === 'fulfilled' ? result.value.length+'건' : String(result.reason));
+  console.log(names[i], result.status === 'fulfilled' ? result.value.length+'건' :
+    [String(result.reason), result.reason?.cause?.code].filter(Boolean).join(' '));
 }
 // Publish only complete batches. On failure the last verified snapshot is untouched.
 if (results.some(r => r.status === 'rejected')) process.exitCode = 1;
