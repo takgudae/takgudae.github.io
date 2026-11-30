@@ -1,0 +1,240 @@
+{
+  "sources": {
+    "developerCalendar": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html",
+    "appScreenshots": "https://play.google.com/store/apps/details?id=day.memorylane.ttmatch"
+  },
+  "list": [
+    {
+      "id": "APP-S1706",
+      "title": "2023 오산시협회장배 탁구대회",
+      "d": "2023-11-11",
+      "e": "2023-11-11",
+      "place": "",
+      "src": "탁구대회가자 공개자료",
+      "url": "https://www.superstar.kr/open/Do.jsp?urlSeq=206&ldf=D&raceSeq=1706",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-TT231013191639670",
+      "title": "2023 지역경제 상생 전국오픈 생활체육 동호인 탁구대회",
+      "d": "2023-11-11",
+      "e": "2023-11-12",
+      "place": "경기 광주시시민체육관",
+      "src": "탁구대회가자 공개자료",
+      "url": "http://www.ttplay.co.kr/sports/sub02_view.asp?PAGE=1&VCode=231013191639670",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-S1665",
+      "title": "제27회 양천구청장기 탁구대회",
+      "d": "2023-11-11",
+      "e": "2023-11-11",
+      "place": "",
+      "src": "탁구대회가자 공개자료",
+      "url": "https://www.superstar.kr/open/Do.jsp?urlSeq=206&ldf=D&raceSeq=1665",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-TT231028124517320",
+      "title": "제8회 전주시협회장기 전국탁구대회",
+      "d": "2023-11-11",
+      "e": "2023-11-12",
+      "place": "전주화산체육관",
+      "src": "탁구대회가자 공개자료",
+      "url": "http://www.ttplay.co.kr/sports/sub02_view.asp?PAGE=1&VCode=231028124517320",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-TT231013125813517",
+      "title": "제9회광양시장배탁구대회",
+      "d": "2023-11-11",
+      "e": "2023-11-12",
+      "place": "광양시 성황스포츠센터(광양시 성황 도이로 66-22)",
+      "src": "탁구대회가자 공개자료",
+      "url": "http://www.ttplay.co.kr/sports/sub02_view.asp?PAGE=1&VCode=231013125813517",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-S1676",
+      "title": "제4회 강북구협회장배 탁구대회[11월12일]",
+      "d": "2023-11-12",
+      "e": "2023-11-12",
+      "place": "",
+      "src": "탁구대회가자 공개자료",
+      "url": "https://www.superstar.kr/open/Do.jsp?urlSeq=206&ldf=D&raceSeq=1676",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-S1675",
+      "title": "2023 괴산 임꺽정배 전국 OPEN 탁구대회",
+      "d": "2023-11-18",
+      "e": "2023-11-19",
+      "place": "",
+      "src": "탁구대회가자 공개자료",
+      "url": "https://www.superstar.kr/open/Do.jsp?urlSeq=206&ldf=D&raceSeq=1675",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-TT231028131414077",
+      "title": "제15회 김제시새만금지평선배 탁구대회",
+      "d": "2023-11-18",
+      "e": "2023-11-19",
+      "place": "김제시 실내체육관",
+      "src": "탁구대회가자 공개자료",
+      "url": "http://www.ttplay.co.kr/sports/sub02_view.asp?PAGE=1&VCode=231028131414077",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-S1657",
+      "title": "제18회 동대문구청장기 탁구대회",
+      "d": "2023-11-18",
+      "e": "2023-11-18",
+      "place": "",
+      "src": "탁구대회가자 공개자료",
+      "url": "https://www.superstar.kr/open/Do.jsp?urlSeq=206&ldf=D&raceSeq=1657",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-TT231023122835983",
+      "title": "제20회광주광역시서구청장배탁구대회",
+      "d": "2023-11-18",
+      "e": "2023-11-19",
+      "place": "빛고을체육관(서구 금화로 278)",
+      "src": "탁구대회가자 공개자료",
+      "url": "http://www.ttplay.co.kr/sports/sub02_view.asp?PAGE=1&VCode=231023122835983",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-S1693",
+      "title": "제4회 구리시의회의장기 생활체육 탁구대회",
+      "d": "2023-11-18",
+      "e": "2023-11-18",
+      "place": "",
+      "src": "탁구대회가자 공개자료",
+      "url": "https://www.superstar.kr/open/Do.jsp?urlSeq=206&ldf=D&raceSeq=1693",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-TT231028203421310",
+      "title": "제6회 부평구 탁구협회장배 탁구대회 (인천대회)",
+      "d": "2023-11-18",
+      "e": "2023-11-19",
+      "place": "부평남부체육관(부평구 동수로 66번길)",
+      "src": "탁구대회가자 공개자료",
+      "url": "http://www.ttplay.co.kr/sports/sub02_view.asp?PAGE=1&VCode=231028203421310",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-S1680",
+      "title": "제42회 서울특별시장기 탁구대회",
+      "d": "2023-11-19",
+      "e": "2023-11-19",
+      "place": "",
+      "src": "탁구대회가자 공개자료",
+      "url": "https://www.superstar.kr/open/Do.jsp?urlSeq=206&ldf=D&raceSeq=1680",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-S1691",
+      "title": "제10회 파주시장기 생활체육탁구대회",
+      "d": "2023-11-25",
+      "e": "2023-11-25",
+      "place": "",
+      "src": "탁구대회가자 공개자료",
+      "url": "https://www.superstar.kr/open/Do.jsp?urlSeq=206&ldf=D&raceSeq=1691",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-S1697",
+      "title": "제29회 은평구탁구협회장기 탁구대회",
+      "d": "2023-11-25",
+      "e": "2023-11-25",
+      "place": "",
+      "src": "탁구대회가자 공개자료",
+      "url": "https://www.superstar.kr/open/Do.jsp?urlSeq=206&ldf=D&raceSeq=1697",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-S1684",
+      "title": "제18회 강동구협회장배 탁구대회",
+      "d": "2023-12-02",
+      "e": "2023-12-02",
+      "place": "",
+      "src": "탁구대회가자 공개자료",
+      "url": "https://www.superstar.kr/open/Do.jsp?urlSeq=206&ldf=D&raceSeq=1684",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-S1701",
+      "title": "제32회 고양특례시장기(배) 탁구대회",
+      "d": "2023-12-09",
+      "e": "2023-12-10",
+      "place": "",
+      "src": "탁구대회가자 공개자료",
+      "url": "https://www.superstar.kr/open/Do.jsp?urlSeq=206&ldf=D&raceSeq=1701",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-S1694",
+      "title": "제1회 한강배 탁구대회(서울,수도권)",
+      "d": "2023-12-10",
+      "e": "2023-12-10",
+      "place": "",
+      "src": "탁구대회가자 공개자료",
+      "url": "https://www.superstar.kr/open/Do.jsp?urlSeq=206&ldf=D&raceSeq=1694",
+      "provenance": "https://github.com/memorylane-dev/pingpongkoreaopen/blob/4639e3890c710a927810f74b0bbe96e6408c0d0f/index.html"
+    },
+    {
+      "id": "APP-MY93",
+      "title": "제15회 아시안(태평양) 베테랑 유니온 탁구 선수권 대회",
+      "d": "2024-11-07",
+      "e": "2024-11-10",
+      "place": "성남실내체육관",
+      "region": "경기",
+      "src": "탁구대회가자 공개자료",
+      "url": "https://mytt.kr/c93",
+      "provenance": "https://play.google.com/store/apps/details?id=day.memorylane.ttmatch"
+    },
+    {
+      "id": "APP-TT241011092535027",
+      "title": "제1회 전북특별자치도 행복나눔 전국탁구대회",
+      "d": "2024-11-09",
+      "e": "2024-11-10",
+      "place": "전주화산체육관",
+      "src": "탁구대회가자 공개자료",
+      "url": "http://www.ttplay.co.kr/sports/sub02_view.asp?PAGE=1&VCode=241011092535027",
+      "provenance": "https://play.google.com/store/apps/details?id=day.memorylane.ttmatch"
+    },
+    {
+      "id": "APP-MY101",
+      "title": "2024년 성남시 학생부 탁구대회",
+      "d": "2025-01-12",
+      "e": "2025-01-12",
+      "place": "김경수탁구클럽",
+      "region": "경기",
+      "src": "탁구대회가자 공개자료",
+      "url": "https://mytt.kr/c101",
+      "provenance": "https://play.google.com/store/apps/details?id=day.memorylane.ttmatch"
+    },
+    {
+      "id": "APP-TT250102131726693",
+      "title": "제3회 광양시탁구협회장배 탁구대회",
+      "d": "2025-01-18",
+      "e": "2025-01-18",
+      "place": "성황스포츠센터",
+      "src": "탁구대회가자 공개자료",
+      "url": "http://www.ttplay.co.kr/sports/sub02_view.asp?PAGE=1&VCode=250102131726693",
+      "provenance": "https://play.google.com/store/apps/details?id=day.memorylane.ttmatch"
+    },
+    {
+      "id": "APP-TT250113160711870",
+      "title": "제7회 화순적벽배 탁구대회",
+      "d": "2025-02-08",
+      "e": "2025-02-09",
+      "place": "화순 하니움체육관",
+      "src": "탁구대회가자 공개자료",
+      "url": "http://www.ttplay.co.kr/sports/sub02_view.asp?PAGE=1&VCode=250113160711870",
+      "provenance": "https://play.google.com/store/apps/details?id=day.memorylane.ttmatch"
+    }
+  ]
+}

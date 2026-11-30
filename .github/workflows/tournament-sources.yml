@@ -1,0 +1,54 @@
+name: Refresh public tournament calendars
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/collect-superstar.mjs
+      - scripts/collect-mytt-ttplay.mjs
+      - .github/workflows/tournament-sources.yml
+permissions:
+  contents: write
+concurrency:
+  group: tournament-sources
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/checkout@v4
+        with:
+          ref: schedule-data
+          path: published
+      - name: Start from last published feeds
+        run: Copy-Item published/*.json -Destination .
+      - name: Collect Superstar
+        id: superstar
+        continue-on-error: true
+        run: node --use-system-ca scripts/collect-superstar.mjs
+      - name: Collect MYTT and TTPlay
+        id: other
+        continue-on-error: true
+        run: node --use-system-ca scripts/collect-mytt-ttplay.mjs
+      - name: Publish snapshots
+        run: |
+          Copy-Item additional-schedule.json,mytt-ttplay.json -Destination published
+          Set-Location published
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- additional-schedule.json mytt-ttplay.json
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          git commit -m "Refresh public tournament calendars"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          git push origin HEAD:refs/heads/schedule-data
+      - name: Report incomplete refresh
+        if: steps.superstar.outcome == 'failure' || steps.other.outcome == 'failure'
+        run: throw 'One or more sources could not be fully refreshed; see collector logs.'
