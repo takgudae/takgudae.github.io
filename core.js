@@ -287,14 +287,14 @@ function curRule() {
 }
 let calDay = '';
 function drawTourCalendar(list = tourChoices()) {
-  if (!$id('calToggle')?.checked) return;
   const today = tournamentDay();
   if (!calDay) {
     const next = list.filter(([, t]) => (t.e || t.d) >= today).map(([, t]) => t.d < today ? today : t.d).sort()[0];
-    calDay = DATA.tours[photoSel.t]?.d || next || today;
+    calDay = DATA.tours[photoSel.t]?.d || next || '';
   }
-  const [year, month, day] = calDay.split('-').map(Number);
-  const prefix = calDay.slice(0, 7);
+  const displayed = calDay || today;
+  const [year, month, day] = displayed.split('-').map(Number);
+  const prefix = displayed.slice(0, 7);
   const hits = date => list.filter(([, t]) => t.d <= date && (t.e || t.d) >= date);
   $id('calMonth').textContent = year + '년 ' + month + '월';
   let cells = [...'일월화수목금토'].map(s => '<span class="weekday">' + s + '</span>').join('');
@@ -302,18 +302,14 @@ function drawTourCalendar(list = tourChoices()) {
   for (let n = 1; n <= new Date(year, month, 0).getDate(); n++) {
     const date = prefix + '-' + String(n).padStart(2, '0');
     const count = hits(date).length;
-    cells += `<button type="button" data-date="${date}" aria-pressed="${date === calDay}" aria-label="${month}월 ${n}일 대회 ${count}건" ${date === today ? 'aria-current="date"' : ''}>${n}${count ? '<small>'+count+'건</small>' : ''}</button>`;
+    cells += `<button type="button" data-date="${date}" aria-pressed="${date === displayed}" aria-label="${month}월 ${n}일 대회 ${count}건" ${date === today ? 'aria-current="date"' : ''}>${n}${count ? '<small>'+count+'건</small>' : ''}</button>`;
   }
   $id('calDays').innerHTML = cells;
-  const events = hits(calDay);
+  const events = hits(displayed);
   $id('calEvents').innerHTML = `<b>${month}월 ${day}일</b>` + (events.length
     ? events.map(([id, t]) => `<button type="button" data-cal-tour="${esc(id)}" aria-pressed="${id === photoSel.t}">${id === photoSel.t ? '✓ ' : ''}${esc(t.t)}</button>`).join('')
     : '<p>이 날짜에 판정할 대회가 없어요.</p>');
 }
-$id('calToggle')?.addEventListener('change', e => {
-  $id('tourCalendar').hidden = !e.target.checked;
-  if (e.target.checked) drawTourCalendar();
-});
 $id('tourCalendar')?.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -322,7 +318,7 @@ $id('tourCalendar')?.addEventListener('click', e => {
     $id('photoTour').dispatchEvent(new Event('change', { bubbles: true }));
     $id('calEvents').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
   } else if (b.dataset.date || b.dataset.step) {
-    const [y, m] = calDay.split('-').map(Number);
+    const [y, m] = (calDay || tournamentDay()).split('-').map(Number);
     calDay = b.dataset.date || new Date(Date.UTC(y, m - 1 + Number(b.dataset.step), 1)).toISOString().slice(0,10);
     drawTourCalendar();
     if (b.dataset.date) $id('calDays').querySelector('[aria-pressed="true"]').focus({preventScroll:true});
