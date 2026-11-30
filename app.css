@@ -193,3 +193,22 @@ body.court {
 .usage-counts { display: flex; gap: 2rem; margin: 1rem 0; flex-wrap: wrap; }
 .usage-counts dt { font-size: .875rem; }
 .usage-counts dd { margin: .2rem 0 0; font-weight: 700; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.sch .tour-calendar {display:none}
+.cal-toggle {display:inline-flex;align-items:center;gap:.45rem;min-height:40px;font-weight:650;cursor:pointer}
+.cal-toggle input {width:18px;height:18px;accent-color:#28513b}
+#tourCalendar {padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.cal-head,.cal-grid {display:grid;align-items:center;text-align:center}
+.cal-head {grid-template-columns:44px 1fr 44px;margin-bottom:8px}
+.cal-head button,.cal-grid button,#calEvents button {color:inherit;font:inherit;cursor:pointer}
+.cal-head button {height:40px;border:0;border-radius:8px;background:#f2f5ef;font-size:24px}
+.cal-grid {grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.cal-grid .weekday {font-size:.8rem;color:#546157;padding:4px 0}
+.cal-grid button {height:46px;border:1px solid transparent;border-radius:8px;background:transparent;display:grid;align-content:center;justify-items:center;line-height:1.2}
+.cal-grid button:has(small) {background:#ecf3df;font-weight:700}
+.cal-grid small {font-size:.68rem}
+.cal-grid [aria-current=date] {border-color:#729269}
+.cal-grid button[aria-pressed=true],#calEvents button[aria-pressed=true] {background:#234b36;color:#fff}
+#calEvents {margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:6px;font-size:.9rem}
+#calEvents button {min-height:42px;text-align:left;border:1px solid var(--line);border-radius:8px;padding:8px;background:#f6f8f3;overflow-wrap:anywhere}
+#calEvents p {margin:0;color:#546157}
+#photoImg:not([src]) {display:none}

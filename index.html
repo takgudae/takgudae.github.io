@@ -39,6 +39,14 @@
     <p class="sub">이름을 넣으면 협회 부수와 입상 기록이 나와요. 판정은 참고용이고 최종 판단은 운영진이 해요.</p>
     <div class="tourbox" id="tourBox">
       <label class="tsel"><span>판정할 대회</span><select id="photoTour"></select></label>
+      <div class="tour-calendar">
+        <label class="cal-toggle"><input type="checkbox" id="calToggle" aria-controls="tourCalendar"> 달력으로 보기</label>
+        <section id="tourCalendar" aria-label="판정할 대회 달력" hidden>
+          <div class="cal-head"><button type="button" data-step="-1" aria-label="이전 달">‹</button><strong id="calMonth" aria-live="polite"></strong><button type="button" data-step="1" aria-label="다음 달">›</button></div>
+          <div class="cal-grid" id="calDays"></div>
+          <div id="calEvents" aria-live="polite"></div>
+        </section>
+      </div>
       <label class="tsel" id="photoDivWrap" hidden><span>어느 부(종목)인가요? 고르면 적합·부적합을 보여 줘요</span><select id="photoDiv"></select></label>
       <div id="photoTourInfo"></div>
       

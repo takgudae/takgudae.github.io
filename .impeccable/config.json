@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-11-30T04:23:48.664Z",
+        "reason": "Runtime upload preview photoImg receives the selected file from FileReader, hidden until src exists; static logo has a real src."
+      }
+    ]
+  }
+}
