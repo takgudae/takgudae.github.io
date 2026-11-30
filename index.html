@@ -35,7 +35,22 @@
   <div id="banner" hidden></div>
   <div id="view-search"><div class="wrap"><main>
   <section class="panel">
-    <div class="court-hero"><h2>선수 검색·판정</h2></div>
+    <div class="court-hero"><h2>선수 검색·판정</h2><button type="button" class="bigbtn" id="bigBtn" aria-pressed="false">큰 글씨</button></div>
+    <details class="tourpick" id="tourPick"><summary><span>판정할 대회</span><b id="tourPickName">선택 안 함</b></summary>
+    <div class="tourbox" id="tourBox">
+      <label class="tsel"><span>판정할 대회</span><select id="photoTour"></select></label>
+      <div class="tour-calendar">
+        <section id="tourCalendar" aria-label="판정할 대회 달력">
+          <div class="cal-head"><button type="button" data-step="-1" aria-label="이전 달">‹</button><strong id="calMonth" aria-live="polite"></strong><button type="button" data-step="1" aria-label="다음 달">›</button></div>
+          <div class="cal-grid" id="calDays"></div>
+          <div id="calEvents" aria-live="polite"></div>
+        </section>
+      </div>
+      <label class="tsel" id="photoDivWrap" hidden><span>어느 부(종목)인가요? 고르면 적합·부적합을 보여 줘요</span><select id="photoDiv"></select></label>
+      <div id="photoTourInfo"></div>
+      <div id="photoGroup" hidden></div>
+    </div>
+    </details>
     <div class="bar stickybar"><svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 15l5 5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0"/></svg><input type="search" id="q" aria-label="선수 이름 검색" placeholder="선수 이름 검색" autocomplete="off"></div>
     <div id="searchOut"></div>
     <div class="photo" id="photoBox">
@@ -61,19 +76,7 @@
   <div id="view-rules" hidden><iframe id="rulesFrame" title="대회 요강 조건 정리"></iframe></div>
   <div id="view-community" hidden><div class="page" id="community"></div></div>
   <div id="view-more" hidden><div class="page" id="more">
-    <div class="tourbox" id="tourBox">
-      <label class="tsel"><span>판정할 대회</span><select id="photoTour"></select></label>
-      <div class="tour-calendar">
-        <section id="tourCalendar" aria-label="판정할 대회 달력">
-          <div class="cal-head"><button type="button" data-step="-1" aria-label="이전 달">‹</button><strong id="calMonth" aria-live="polite"></strong><button type="button" data-step="1" aria-label="다음 달">›</button></div>
-          <div class="cal-grid" id="calDays"></div>
-          <div id="calEvents" aria-live="polite"></div>
-        </section>
-      </div>
-      <label class="tsel" id="photoDivWrap" hidden><span>어느 부(종목)인가요? 고르면 적합·부적합을 보여 줘요</span><select id="photoDiv"></select></label>
-      <div id="photoTourInfo"></div>
-      <div id="photoGroup" hidden></div>
-    </div>
+
 </div></div>
   <nav id="nav" aria-label="메뉴"><button type="button" data-view="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5L20 20"/></svg><span>검색·판정</span></button><button type="button" data-view="schedule"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M6 7h.01M11 7h8M6 12h.01M11 12h6M6 17h.01M11 17h8"/></svg><span>대회일정</span></button><button type="button" data-view="community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span>커뮤니티</span></button><button type="button" data-view="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span>더보기</span></button></nav>
   <div id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="mhead"><h2 id="modalTitle"></h2><button type="button" class="btn" id="modalClose">닫기</button></div><pre id="modalText"></pre></div>

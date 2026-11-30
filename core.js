@@ -19,10 +19,31 @@ function rows(p, withEntries){
     return `<li><div class="d1"><span class="dv">${esc(dv(r[1]))}</span>${res}<span class="dt num">${esc((t.d||'').slice(2).replace(/-/g,'.'))}</span></div><div class="d2">${t.u?`<a href="${esc(t.u)}" target="_blank" rel="noopener">${esc(t.t)}</a>`:esc(t.t)}</div><div class="d3"><span class="lv ${trk(t)==='open'?'open':''}">${TRK[trk(t)]}</span> <span class="mx">${esc(LV[t.l]||'')}${r[6]?' · 혼복':''}${r[4]?' · '+esc(r[4]):''}${r[5]?' · '+esc(r[5]):''}</span></div></li>`; }).join('') + '</ul>';
 }
 const kv = (label, val, cls = '') => `<span class="kv ${cls}"><small>${esc(label)}</small><b>${esc(val)}</b></span>`;
+// 표시 종류를 쉬운 말로. 단정하지 않고 확인해 달라고 적는다.
+const EASY = {
+  promoteWin: '우승하면 부수를 올려야 하는 대회 기준과 달리, <b>같거나 약한 부수</b>로 나온 기록이 있어요.',
+  regBelowPrize: '협회에 등록한 부수보다 <b>강한 부수</b>에서 입상한 기록이 있어요.',
+  prizeCap: '요강의 <b>입상 횟수 기준</b>을 넘긴 뒤에도 같은 부수로 나온 기록이 있어요.',
+  assocBelow: '지금 협회에 등록한 부수보다 <b>약한 부수</b>로 출전한 기록이 있어요. 당시 등록 부수는 알 수 없어요.',
+  belowOpen: '최근 전국오픈 입상 부수보다 <b>약한 부수</b>로 도·시군 대회에 나온 기록이 있어요.',
+  noPromote: '개인전 우승 뒤에 <b>같거나 약한 부수</b>로 다시 나온 기록이 있어요.',
+  drop: '예전보다 <b>3부 이상 약한 부수</b>로 나온 기록이 있어요.',
+  regress: '2년 안에 <b>2부 이상 약한 부수</b>로 나온 기록이 있어요.',
+  provCity: '도 대회보다 시군 대회에 <b>2부 이상 약한 부수</b>로 나온 기록이 있어요.',
+  repeat: '같은 부수로 <b>1년 안에 3번 이상</b> 입상한 기록이 있어요.'
+};
 function flagBlock(p){
   if (!p.f.length) return '';
-  const kinds = [...new Set(p.f.map(f=>f[0]))];
-  return `<details class="sig"><summary><span class="sigt">검토 신호 ${p.f.length}</span>${kinds.map(k=>`<span class="tag t-${k}">${esc(TYPE[k]||k)}</span>`).join('')}</summary><ul class="flags">${p.f.map(f=>`<li>${esc(f[1])}</li>`).join('')}</ul></details>`;
+  const lines = [...new Set(p.f.map(f => EASY[f[0]] || '대회 기록과 부수 정보가 달라 보이는 부분이 있어요.'))];
+  return `<section class="check-note"><h4>지난 기록 확인 필요</h4>${lines.map(t => `<p>${t}</p>`).join('')}<p class="hint">자동으로 찾은 표시라 틀릴 수 있어요.</p><details><summary>어떤 기록인지 보기</summary><ul class="flags">${p.f.map(f => `<li>${esc(f[1])}</li>`).join('')}</ul></details></section>`;
+}
+// 최근 2년 성적 비율. 기록이 5번보다 적으면 %를 숨긴다.
+function perfBlock(p){
+  const info = DATA.statInfo; if (!info) return '';
+  const s = p.st;
+  if (!s) return '<div class="perf"><p>소속이 같은 최근 2년 성적 기록이 없어요.</p></div>';
+  const box = (label, k) => `<div><span>${label}</span><b>${s.n >= 5 ? Math.round(k / s.n * 100) + '%' : k + '번'}</b><small>${s.n}번 중 ${k}번</small></div>`;
+  return `<div class="perf">${s.n ? `<div class="perf-nums">${box('예선 통과', s.pass)}${box('입상', s.win)}</div>` : ''}<p>최근 2년${s.n ? ' 개인·복식' : ''}, 소속이 같은 에어핑 기록${info.at ? ` (${esc(info.at.slice(5).replace('-', '.'))} 수집)` : ''}${s.n && s.n < 5 ? '<br>기록이 적어 %는 숨겼어요' : ''}${s.tn ? `<br>단체전은 따로: ${s.tn}번 중 입상 ${s.twin}번` : ''}</p></div>`;
 }
 // ---- 동명이인 확인: 같은 이름 카드끼리 "같은 사람 / 다른 사람"을 표시해 두면 다음 분석부터 반영돼요 ----
 const SIB = new Map(); DATA.people.forEach(p => { if (p.d) { if (!SIB.has(p.n)) SIB.set(p.n, []); SIB.get(p.n).push(p); } });
@@ -73,9 +94,10 @@ function card(p){
   const extra = p.r && !p.ra ? [p.r[3] ? '전국 ' + p.r[3] : '', p.r[4] && p.r[4] !== '일반' ? '선수출신 ' + p.r[4] : ''] : [];
   const sub = [p.o.slice(0, 2).join(' · '), p.g === 'F' ? '여' : p.g === 'M' ? '남' : '', p.d ? sameHint(p) : '', ...extra].filter(Boolean).join(' · ');
   return `<div class="card"><div class="who"><b>${esc(p.n)}${p.d?`<span class="let">${esc(LET.get(p.k)||'')}</span>`:''}</b><span class="orgs">${esc(sub)}</span>${p.h?'<span class="homonym">다른 사람 기록이 섞였을 수 있어요</span>':''}</div>
-  ${fitBlock(p)}<div class="kvs">${reg}${kv('입상' + (ps.wins ? ' · 우승 ' + ps.wins : ''), ps.n ? ps.n + '회' : '없음', ps.n ? 'prize' : '')}${ps.local && ps.local.last ? kv('최근 지역부수', ps.local.last + '부') : ''}</div>
+  ${fitBlock(p)}<div class="kvs">${reg}${p.st ? '' : kv('입상' + (ps.wins ? ' · 우승 ' + ps.wins : ''), ps.n ? ps.n + '회' : '없음', ps.n ? 'prize' : '')}${ps.local && ps.local.last ? kv('최근 지역부수', ps.local.last + '부') : ''}</div>
+  ${perfBlock(p)}
   ${flagBlock(p)}
-  <label class="toggle hist"><input type="checkbox" data-hist="${id}"> 입상경력 보기 (${ps.n}건)</label>
+  <label class="toggle hist"><input type="checkbox" data-hist="${id}" data-n="${ps.n}"><span>대회 기록 보기 (${ps.n}건)</span></label>
   <div class="histbox" id="${id}" data-i="${DATA.people.indexOf(p)}" hidden></div></div>`;
 }
 function regOnlyCard(x){
@@ -87,6 +109,7 @@ document.addEventListener('change', e => {
   if (d.hist) {
     const box = document.getElementById(d.hist), p = DATA.people[+box.dataset.i];
     box.hidden = !e.target.checked;
+    e.target.nextElementSibling.textContent = e.target.checked ? '대회 기록 닫기' : `대회 기록 보기 (${d.n}건)`;
     if (e.target.checked && !box.dataset.ready) { box.dataset.ready = '1'; box.innerHTML = `<div data-list>${rows(p, false)}</div><label class="toggle"><input type="checkbox" data-entries="${d.hist}"> 참가 기록도 함께 보기 (${p.t.length - (p.ps ? p.ps.n : 0)}건)</label>`; }
     return;
   }
@@ -332,6 +355,8 @@ function renderTour() {
   const opt = ([id, t]) => `<option value="${esc(id)}"${id === photoSel.t ? ' selected' : ''}>${esc(t.d.slice(5).replace('-', '.') + ' ' + t.t.replace(/^[[^]]*]s*/, '') + (t.rule ? '' : ' (규정 미정리)'))}</option>`;
   const group = (label, xs) => xs.length ? `<optgroup label="${label}">${xs.map(opt).join('')}</optgroup>` : '';
   $id('photoTour').innerHTML = '<option value="">대회 선택 안 함 (기본 기준)</option>' + group('예정 대회', list.filter(([, t]) => (t.e || t.d) >= today).reverse()) + group('지난 대회', list.filter(([, t]) => (t.e || t.d) < today));
+  const picked = DATA.tours[photoSel.t], pickName = $id('tourPickName');
+  if (pickName) pickName.textContent = picked ? picked.d.slice(5).replace('-', '.') + ' ' + picked.t : '선택 안 함';
   const r = curRule(), t = r && DATA.tours[r.tid];
   $id('photoTourInfo').innerHTML = r && t && /^https?:/.test(t.u || '') ? `<a href="${esc(t.u)}" target="_blank" rel="noopener">대회 페이지에서 요강 보기 ↗</a>` : '';
   const groups = (r && r.groups) || [];

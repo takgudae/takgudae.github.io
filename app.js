@@ -114,6 +114,14 @@
     $('nav').querySelector('[data-view="more"] span').textContent = state.admin ? '관리' : '더보기';
   }
 
+  // ---- 큰 글씨: 누른 기기에서만 기억한다 ----
+  function setBig(on) {
+    document.body.classList.toggle('big', on);
+    const b = $('bigBtn'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '보통 글씨' : '큰 글씨'; }
+  }
+  $('bigBtn')?.addEventListener('click', () => { const on = !document.body.classList.contains('big'); ls.set('tw-big', on ? '1' : ''); setBig(on); });
+  setBig(ls.get('tw-big') === '1');
+
   // ---- 아래 메뉴 ----
   const VIEWS = ['search', 'schedule', 'check', 'community', 'more', 'rules'];
   const TAB = { check: 'schedule', rules: 'more' }; // 아래 메뉴에 없는 화면이 속한 메뉴
@@ -177,7 +185,7 @@
     box().innerHTML = `<div class="chead"><a class="btn" href="#community">커뮤니티 목록</a></div>
       <article class="card2"><h2>탁구원정대 사용 방법</h2><p>탁구원정대는 무료 테스트 중입니다.</p>
       <h3>전국 대회 찾기</h3><p><a href="#schedule">대회일정</a>에서 예정 대회와 지난 대회를 볼 수 있어요. 지역을 고르고 대회명을 눌러 요강과 최신 일정을 확인하세요.</p>
-      <h3>선수 부수 확인하기</h3><p><a href="#more">더보기</a>에서 대회를 고른 뒤 <a href="#search">검색·판정</a>에서 선수 이름을 입력하세요. 오더지에 여러 선수가 있으면 사진을 찍거나 앨범에서 골라 한 번에 확인할 수 있어요. 판정은 참고용이며 최종 판단은 대회 운영진이 합니다.</p>
+      <h3>선수 부수 확인하기</h3><p><a href="#search">검색·판정</a>에서 <b>판정할 대회</b>를 고른 뒤 선수 이름을 입력하세요. 글자가 작으면 사진 위의 <b>큰 글씨</b>를 누르세요. 오더지에 여러 선수가 있으면 사진을 찍거나 앨범에서 골라 한 번에 확인할 수 있어요. 판정은 참고용이며 최종 판단은 대회 운영진이 합니다.</p>
       <h3>문의와 오류 제보</h3><p><a href="#community-new">커뮤니티에 질문하기</a>에서 문제가 생긴 화면과 상황을 알려 주세요. 게시물은 실명으로 표시되니 연락처나 오더지 사진은 올리지 마세요.</p>
       <h3>테스트 이용 통계</h3><p>입장 코드만 있으면 이용할 수 있어요. 앱이 화면에 열려 있는 동안 임의의 브라우저 식별자로 최근 5분간 이용 기기 수를 집계해요. 같은 브라우저에서 여러 탭을 열어도 한 번으로 세어요.</p></article>`;
   }
@@ -284,13 +292,15 @@
     finally { button.disabled = false; }
   }
   function more(checkRole = true) {
-    const tourBox = $('tourBox'), rosterForm = $('kForm');
+    const rosterForm = $('kForm');
     $('more').innerHTML = `<h2>${state.admin ? '관리' : '더보기'}</h2>
       ${state.admin ? '<section class="card2"><h3>이용 현황</h3><dl class="usage-counts"><div><dt>최근 5분 이용 기기</dt><dd id="activeCount">—</dd></div><div><dt>가입자 수</dt><dd id="memberCount">—</dd></div></dl><p class="sub" id="usageStatus" role="status">집계 중…</p><button class="btn small" type="button" id="usageReload">새로고침</button></section>' : ''}
       ${state.admin ? '' : '<details class="card2"><summary>관리자 로그인</summary><form id="adminLogin" class="form"><p class="sub">최근 이용 기기와 가입자 수를 확인하려면 관리자 코드를 입력하세요.</p><label class="field"><span>관리자 코드</span><input type="password" name="access" required maxlength="128" autocomplete="off"></label><button class="btn primary" type="submit">관리 화면 열기</button><p role="status" class="msg"></p></form></details>'}
       ${state.admin ? `<section class="card2"><h3>판정 정확도</h3><button type="button" class="btn" id="accBtn">기록 불러오기</button><div id="accOut"></div></section>` : ''}
       <button type="button" class="btn quiet" id="outBtn">이 기기에서 나가기</button>`;
-    $('outBtn').before(tourBox, rosterForm);
+    $('outBtn').before(rosterForm);
+    const adminBox = $('adminLogin')?.closest('details');
+    if (adminBox) $('outBtn').before(adminBox); // 관리자 로그인은 맨 아래
     $('outBtn').addEventListener('click', e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 나가요'; return; } logout(); });
     $('adminLogin')?.addEventListener('submit', enterAdmin);
     if (checkRole) {
@@ -375,7 +385,7 @@
     const draw = () => {
       const rule = curRule(), grp = rule && rule.grp;
       $('kOpts').hidden = !!grp;
-      $('kHow').textContent = grp ? `"${grp.n}"의 요강 조건으로 걸러요.${grp.pairMin ? ' 팀 부수합은 여기서 확인하지 않아요.' : ''}` : rule ? `선택 대회: ${rule.title}. 위에서 부를 선택할 수 있어요.` : '위에서 대회를 선택하면 해당 대회 기준을 적용해요.';
+      $('kHow').textContent = grp ? `"${grp.n}"의 요강 조건으로 걸러요.${grp.pairMin ? ' 팀 부수합은 여기서 확인하지 않아요.' : ''}` : rule ? `선택 대회: ${rule.title}. 검색·판정 화면에서 부를 고를 수 있어요.` : '검색·판정 화면에서 대회를 고르면 그 대회 기준을 적용해요.';
       if (!got) { $('kOut').innerHTML = ''; return; }
       const norm = s => String(s || '').replace(/제\s*\d+\s*회|\d{4}년?|\([^)]*\)|[^가-힣]/g, '');
       const p = norm(rule && rule.title), q = norm(got.title);
@@ -628,7 +638,7 @@
     const tags = (x.types || []).map(t => `<span class="tg tg-${cls[t] || 'team'}">${h(t)}</span>`).join('') +
       (!largeOnly(x.title) && x.entries && x.entries.length ? `<a class="tg tg-check" href="#check-${h(x.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.500V19M10 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM15.500 9l2 2 3.500-4"/></svg>명단 판정 가능</a>` : '');
     return `<li class="sch${week ? ' week' : ''}"><div class="sch-date">${d ? `<span>${d.getMonth() + 1}월</span><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span>` : '<span>미정</span>'}</div>
-      <div class="sch-main">${name}${tags ? `<p class="sch-tags">${tags}</p>` : ''}${!largeOnly(x.title) && state.data.tours[x.id] && rosterSupported(x.url) ? `<label class="sch-pick"><input type="radio" name="filter-tour" value="${h(x.id)}"> 명단 1차 필터링</label>` : ''}</div>
+      <div class="sch-main">${name}${tags ? `<p class="sch-tags">${tags}</p>` : ''}${!largeOnly(x.title) && state.data.tours[x.id] && rosterSupported(x.url) ? `<label class="sch-pick"><input type="radio" name="filter-tour" value="${h(x.id)}"><span>신청 명단 확인</span></label>` : ''}</div>
       <button type="button" class="sch-fav" data-fav="${h(x.id)}" data-aliases="${h(JSON.stringify(x.aliases || [x.id]))}" aria-pressed="${fav}" aria-label="${h(x.title)} 관심 대회 저장">${BOOKMARK}</button></li>`;
   }
   let schedulePeriod = 'upcoming', scheduleLimit = 50;
