@@ -355,8 +355,6 @@ function renderTour() {
   const opt = ([id, t]) => `<option value="${esc(id)}"${id === photoSel.t ? ' selected' : ''}>${esc(t.d.slice(5).replace('-', '.') + ' ' + t.t.replace(/^[[^]]*]s*/, '') + (t.rule ? '' : ' (규정 미정리)'))}</option>`;
   const group = (label, xs) => xs.length ? `<optgroup label="${label}">${xs.map(opt).join('')}</optgroup>` : '';
   $id('photoTour').innerHTML = '<option value="">대회 선택 안 함 (기본 기준)</option>' + group('예정 대회', list.filter(([, t]) => (t.e || t.d) >= today).reverse()) + group('지난 대회', list.filter(([, t]) => (t.e || t.d) < today));
-  const picked = DATA.tours[photoSel.t], pickName = $id('tourPickName');
-  if (pickName) pickName.textContent = picked ? picked.d.slice(5).replace('-', '.') + ' ' + picked.t : '선택 안 함';
   const r = curRule(), t = r && DATA.tours[r.tid];
   $id('photoTourInfo').innerHTML = r && t && /^https?:/.test(t.u || '') ? `<a href="${esc(t.u)}" target="_blank" rel="noopener">대회 페이지에서 요강 보기 ↗</a>` : '';
   const groups = (r && r.groups) || [];
