@@ -220,7 +220,6 @@
   let installEvt = null;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; const b = $('installBtn'); if (b) b.hidden = false; });
   function more() {
-    const d = state.data.summary && state.data.summary.generatedAt;
     $('more').innerHTML = `<h2>${state.admin ? '관리' : '더보기'}</h2>
       <section class="card2"><h3>홈 화면에 설치</h3><p class="sub">설치하면 아이콘을 눌러 바로 열 수 있어요.<br>안드로이드(크롬·삼성 인터넷): 메뉴 → "홈 화면에 추가"<br>아이폰(사파리): 공유 버튼 → "홈 화면에 추가"</p><button type="button" class="btn primary" id="installBtn" ${installEvt ? '' : 'hidden'}>앱 설치</button></section>
       ${state.admin ? `<section class="card2"><h3>접수 명단 검사</h3><p class="sub">타그로코리아·아이핑·에어핑 대회 링크를 넣으면 강원 선수의 신청 부수를 검사해요.</p>
@@ -229,8 +228,7 @@
         <label class="check"><input type="checkbox" id="lOpen" checked> 선~3부는 오픈부수라 참고만</label>
         <button class="btn primary big" type="submit">검사하기</button><p class="msg" id="lMsg" role="status"></p></form><div id="lOut"></div></section>
       <section class="card2"><h3>판정 정확도</h3><button type="button" class="btn" id="accBtn">기록 불러오기</button><div id="accOut"></div></section>` : ''}
-      <section class="card2"><h3>데이터</h3><p class="sub">선수 데이터 기준: ${h(d ? String(d).slice(0, 10) : '알 수 없음')} · 대회 ${Object.keys(state.data.tours || {}).length}건 · 판정은 참고용이고 최종 판단은 대회 운영진이 해요.</p>
-      <button type="button" class="btn" id="outBtn">이 기기에서 나가기 (저장 데이터 삭제)</button></section>`;
+      <button type="button" class="btn quiet" id="outBtn">이 기기에서 나가기</button>`;
     $('installBtn').addEventListener('click', async () => { if (installEvt) { installEvt.prompt(); installEvt = null; $('installBtn').hidden = true; } });
     $('outBtn').addEventListener('click', e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 나가요'; return; } logout(); });
     if (state.admin) { $('lform').addEventListener('submit', checkList); $('accBtn').addEventListener('click', accuracy); }

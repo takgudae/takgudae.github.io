@@ -1,4 +1,4 @@
-const CACHE = 'tw-5187753743d4';
+const CACHE = 'tw-8684b67b2037';
 const SHELL = ["./","index.html","core.js","core.css","app.css","app.js","config.js","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","court.jpg"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
