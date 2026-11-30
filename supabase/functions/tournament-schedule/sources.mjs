@@ -6,12 +6,17 @@ async function page(url, encoding='utf-8') {
 }
 const iso = (year,month,day) => [year,month.padStart(2,'0'),day.padStart(2,'0')].join('-');
 export async function iping() {
+  // The default feed omits club events and independent tournament notices.
+  const feeds = await Promise.all(['A', 'B', 'C', 'X'].map(ipingCategory));
+  return [...new Map(feeds.flat().map(row => [row.id, row])).values()];
+}
+async function ipingCategory(category) {
   const rows = new Map();
   for (let n=1;;n++) {
-    const html = await page('https://www.iping.club/?pg=competition&m=3&cPage='+n,'euc-kr');
+    const html = await page('https://www.iping.club/?pg=competition&m=3&Ctype='+category+'&cPage='+n,'euc-kr');
     let matched = 0;
     for (const [tr] of html.matchAll(/<tr\b[^>]*>(?:(?!<tr\b)[\s\S])*?<\/tr>/gi)) {
-      const links = [...tr.matchAll(/href=["']\/?\?id=(\d+)&pg=(CV2?)&m=3[^"']*["'][^>]*>\s*([\s\S]*?)<\/a>/gi)];
+      const links = [...tr.matchAll(/href=["']\/?\?id=(\d+)&pg=(CV[2X]?)&m=3[^"']*["'][^>]*>\s*([\s\S]*?)<\/a>/gi)];
       const link = links.find(m => { const t=clean(m[3]); return t.length > 3 && !/^(접수중|접수마감|접수예정|등록마감|대회종료)$/.test(t); });
       if (!link) continue;
       const date = clean(tr).match(/(\d{2})\/(\d{1,2})\/(\d{1,2})\([가-힣]\)(?:\s*~\s*(?:(\d{2})\/)?(?:(\d{1,2})\/)?(\d{1,2})\([가-힣]\))?/);

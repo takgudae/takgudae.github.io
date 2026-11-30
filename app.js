@@ -104,6 +104,7 @@
     if (state.booted) return;
     state.booted = true; state.data = pack.data; state.version = pack.version;
     window.__DATA = pack.data;
+    startUsage();
     addScheduled(pack.data);
     show('app');
     const s = document.createElement('script'); s.src = 'core.js';
@@ -125,14 +126,15 @@
     document.body.classList.toggle('court-calendar', state.view === 'schedule');
     document.body.classList.toggle('sched', state.view === 'schedule' || state.view === 'check');
     closeFilter();
-    if (state.view === 'schedule') { schedule(); refreshSources(); }
+    if (state.view === 'schedule') schedule();
+    if (state.view === 'search' || state.view === 'schedule') refreshSources();
     if (state.view === 'check') checkView(arg);
     if (state.view === 'rules') openRules();
     if (state.view === 'community') community(arg);
     if (state.view === 'more') more();
     window.scrollTo(0, 0);
   }
-  window.addEventListener('hashchange', () => { if (state.booted) route(); });
+  window.addEventListener('hashchange', () => { if (document.body.classList.contains('ready')) route(); });
   $('nav').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) location.hash = b.dataset.view; });
 
   // ---- 요강: 저장된 글을 앱 안에서 보여 준다 ----
@@ -177,7 +179,8 @@
       <h3>전국 대회 찾기</h3><p><a href="#schedule">대회일정</a>에서 예정 대회와 지난 대회를 볼 수 있어요. 지역을 고르고 대회명을 눌러 요강과 최신 일정을 확인하세요.</p>
       <h3>선수 부수 확인하기</h3><p><a href="#search">검색·판정</a>에서 대회를 선택하고 선수 이름을 입력하세요. 오더지에 여러 선수가 있으면 사진을 찍거나 앨범에서 골라 한 번에 확인할 수 있어요. 판정은 참고용이며 최종 판단은 대회 운영진이 합니다.</p>
       <h3>다음에 바로 열기</h3><p><a href="#more">더보기</a>에서 홈 화면에 추가하는 방법을 확인하세요.</p>
-      <h3>문의와 오류 제보</h3><p><a href="#community-new">커뮤니티에 질문하기</a>에서 문제가 생긴 화면과 상황을 알려 주세요. 게시물은 실명으로 표시되니 연락처나 오더지 사진은 올리지 마세요.</p></article>`;
+      <h3>문의와 오류 제보</h3><p><a href="#community-new">커뮤니티에 질문하기</a>에서 문제가 생긴 화면과 상황을 알려 주세요. 게시물은 실명으로 표시되니 연락처나 오더지 사진은 올리지 마세요.</p>
+      <h3>테스트 이용 통계</h3><p>입장 코드만 있으면 이용할 수 있어요. 앱이 화면에 열려 있는 동안 임의의 브라우저 식별자로 최근 5분간 이용 기기 수를 집계해요. 같은 브라우저에서 여러 탭을 열어도 한 번으로 세어요.</p></article>`;
   }
   let cSeq = 0;
   async function community(arg) {
@@ -228,9 +231,46 @@
 
   // ---- 더보기 / 관리 ----
   let installEvt = null;
+  async function usageRequest(action, body = {}) {
+    const res = await fetch(new URL('usage', CFG.api), {
+      method: 'POST', headers: {'Content-Type':'application/json', apikey:CFG.key},
+      body: JSON.stringify({action, code:state.code, ...body}), signal:AbortSignal.timeout(15000)
+    });
+    if (!res.ok) throw new Error('usage');
+    return res.json();
+  }
+  function startUsage() {
+    let device = ls.get('tw-usage-device');
+    if (!device) { device = crypto.randomUUID(); ls.set('tw-usage-device', device); }
+    let last = 0;
+    async function tick() {
+      if (document.hidden || !state.code || Date.now() - last < 30000) return;
+      last = Date.now();
+      try { await usageRequest('pulse', {device}); } catch {}
+      if (state.view === 'more' && state.admin) updateUsage();
+    }
+    tick();
+    setInterval(tick, 60000);
+    document.addEventListener('visibilitychange', tick);
+  }
+  async function updateUsage() {
+    const out = $('usageStatus');
+    if (!out || out.dataset.busy) return;
+    out.dataset.busy = '1';
+    try {
+      const {active, members} = await usageRequest('stats');
+      if (![active, members].every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error('usage');
+      if (out !== $('usageStatus')) return;
+      $('activeCount').textContent = active.toLocaleString('ko-KR') + '대';
+      $('memberCount').textContent = members.toLocaleString('ko-KR') + '명';
+      out.textContent = new Date().toLocaleTimeString('ko-KR') + ' 확인 · 1분마다 갱신';
+    } catch { out.textContent = '통계를 불러오지 못했어요. 잠시 후 다시 확인해 주세요.'; }
+    finally { delete out.dataset.busy; }
+  }
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; const b = $('installBtn'); if (b) b.hidden = false; });
   function more() {
     $('more').innerHTML = `<h2>${state.admin ? '관리' : '더보기'}</h2>${guideLink}
+      ${state.admin ? '<section class="card2"><h3>이용 현황</h3><dl class="usage-counts"><div><dt>최근 5분 이용 기기</dt><dd id="activeCount">—</dd></div><div><dt>가입자 수</dt><dd id="memberCount">—</dd></div></dl><p class="sub" id="usageStatus" role="status">집계 중…</p><button class="btn small" type="button" id="usageReload">새로고침</button></section>' : ''}
       <section class="card2"><h3>홈 화면에 설치</h3><p class="sub">설치하면 아이콘을 눌러 바로 열 수 있어요.<br>안드로이드(크롬·삼성 인터넷): 메뉴 → "홈 화면에 추가"<br>아이폰(사파리): 공유 버튼 → "홈 화면에 추가"</p><button type="button" class="btn primary" id="installBtn" ${installEvt ? '' : 'hidden'}>앱 설치</button></section>
       <section class="card2"><h3>접수 명단 검사</h3><p class="sub">타그로코리아·아이핑·에어핑 대회 링크를 넣으면 강원 선수의 신청 부수를 검사해요.</p>
         <form id="lform" class="form"><label class="field"><span>대회 링크</span><input id="lUrl" inputmode="url" placeholder="https://tagrokorea.co.kr/bbs/board.php?bo_table=gamecup&wr_id=..."></label>
@@ -242,7 +282,11 @@
     $('installBtn').addEventListener('click', async () => { if (installEvt) { installEvt.prompt(); installEvt = null; $('installBtn').hidden = true; } });
     $('outBtn').addEventListener('click', e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 나가요'; return; } logout(); });
     $('lform').addEventListener('submit', checkList);
-    if (state.admin) $('accBtn').addEventListener('click', accuracy);
+    if (state.admin) {
+      $('accBtn').addEventListener('click', accuracy);
+      $('usageReload').addEventListener('click', updateUsage);
+      updateUsage();
+    }
   }
 
   // 접수 명단 검사: 타그로 신청자 표를 읽어 core.js의 같은 판정 규칙을 적용. 결과는 저장하지 않는다
@@ -307,8 +351,8 @@
     data.tours = data.tours || {};
     for (const x of (data.schedule && data.schedule.list) || []) {
       if (!x.d || largeOnly(x.title)) continue;
-      if (data.tours[x.id]) data.tours[x.id].sched = 1;
-      else data.tours[x.id] = { d: x.d, t: x.title, l: 'city', s: (x.types || []).includes('오픈') ? 'open' : 'local', u: x.url, sched: 1, y: (data.yogang || {})[x.id] ? 1 : 0 };
+      if (data.tours[x.id]) Object.assign(data.tours[x.id], { sched: 1, d: x.d, e: x.e || x.d, t: x.title, u: x.url || data.tours[x.id].u });
+      else data.tours[x.id] = { d: x.d, e: x.e || x.d, t: x.title, l: 'city', s: (x.types || []).includes('오픈') ? 'open' : 'local', u: x.url, sched: 1, y: (data.yogang || {})[x.id] ? 1 : 0 };
     }
   }
   // 검색 화면: 대회를 고르고 접수 명단 링크를 붙여 넣으면 1차로 거른다 (입장 코드가 있으면 누구나)
@@ -400,21 +444,33 @@
   function sched() {
     const byId = new Map((state.data.schedule?.list || []).map(x => [x.id, x]));
     for (const x of liveRows) byId.set(x.id, { ...byId.get(x.id), ...x });
-    return [...byId.values()].filter(x => !largeOnly(x.title));
+    return [...byId.values()];
   }
+  let originalTours;
+  let addedTourIds = [];
   function syncTournamentChoices() {
-    const today = ymd(new Date());
-    addScheduled({tours:state.data.tours, schedule:{list:liveRows.filter(x => (x.e || x.d) >= today)}, yogang:state.data.yogang});
-    if (!document.querySelector('[name="filter-tour"]:checked')) renderTour();
+    const today = tournamentDay();
+    const tours = state.data.tours;
+    originalTours ??= new Map(Object.entries(tours).map(([id, tour]) => [id, { ...tour }]));
+    for (const id of addedTourIds) {
+      if (originalTours.has(id)) tours[id] = { ...originalTours.get(id) };
+      else delete tours[id];
+    }
+    const upcoming = liveRows.filter(x => x.d && (x.e || x.d) >= today && !largeOnly(x.title));
+    addedTourIds = upcoming.map(x => x.id);
+    addScheduled({ tours, schedule: { list: upcoming }, yogang: state.data.yogang });
+    if (state.view !== 'schedule' || !$('schedule').contains($('tourBox'))) renderTour();
   }
   function largeOnly(title) { return /라지볼/.test(title || '') && !/일반/.test(title); }
   async function refreshSources() {
-    if (busy || document.hidden || state.view !== 'schedule' || Date.now() - lastAttempt < 60000) return;
+    if (busy || document.hidden || !document.body.classList.contains('ready') ||
+        !['search', 'schedule'].includes(state.view) || Date.now() - lastAttempt < 60000) return;
     busy = true;
     lastAttempt = Date.now();
     try {
       if (!liveRows.length) {
-        const snapshot = await fetch('nationwide.json').then(r => r.ok ? r.json() : null).catch(() => null);
+        const snapshot = (await idbGet('nationalSchedule')) ||
+          await fetch('nationwide.json').then(r => r.ok ? r.json() : null).catch(() => null);
         if (snapshot?.scope === 'national') {
           liveRows = snapshot.list;
           syncTournamentChoices();
@@ -428,6 +484,7 @@
       if (data.scope !== 'national' || !data.sources?.includes('타그로코리아') || !Array.isArray(data.list)) throw Error('scope');
       const failed = new Set(data.failed);
       liveRows = [...liveRows.filter(x => failed.has(x.src)), ...data.list];
+      if (!failed.size) await idbSet('nationalSchedule', data);
       syncTournamentChoices();
       liveMessage = '전국 일정 · '+ data.checkedAt.slice(0,10) +' 원본 확인' + (failed.size ? ' · 갱신 대기: '+[...failed].join(', ') : '');
     } catch {
@@ -454,9 +511,9 @@
       : /^https:\/\//.test(x.url || '') ? `<a class="sch-name" href="${h(x.url)}" target="_blank" rel="noopener">${h(x.title)}</a>` : `<span class="sch-name">${h(x.title)}</span>`;
     const cls = { '부수제': 'div', '오픈': 'open', '단체전': 'team' };
     const tags = (x.types || []).map(t => `<span class="tg tg-${cls[t] || 'team'}">${h(t)}</span>`).join('') +
-      (x.entries && x.entries.length ? `<a class="tg tg-check" href="#check-${h(x.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.500V19M10 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM15.500 9l2 2 3.500-4"/></svg>명단 판정 가능</a>` : '');
+      (!largeOnly(x.title) && x.entries && x.entries.length ? `<a class="tg tg-check" href="#check-${h(x.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.500V19M10 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM15.500 9l2 2 3.500-4"/></svg>명단 판정 가능</a>` : '');
     return `<li class="sch${week ? ' week' : ''}"><div class="sch-date">${d ? `<span>${d.getMonth() + 1}월</span><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span>` : '<span>미정</span>'}</div>
-      <div class="sch-main">${name}<p class="sch-place">${h([x.region, x.city, x.place].filter(Boolean).filter((v,i,a) => a.indexOf(v) === i).join(' · ') || '장소 미정')}${x.src ? ' · '+h(x.src) : ''}${x.status ? ' · '+h(x.status) : ''}${nights ? ` · ${nights}박 ${nights + 1}일` : ''}</p>${tags ? `<p class="sch-tags">${tags}</p>` : ''}${state.data.tours[x.id] ? `<label class="sch-pick"><input type="radio" name="filter-tour" value="${h(x.id)}"> 명단 1차 필터링</label>` : ''}</div>
+      <div class="sch-main">${name}<p class="sch-place">${h([x.region, x.city, x.place].filter(Boolean).filter((v,i,a) => a.indexOf(v) === i).join(' · ') || '장소 미정')}${x.src ? ' · '+h(x.src) : ''}${x.status ? ' · '+h(x.status) : ''}${nights ? ` · ${nights}박 ${nights + 1}일` : ''}</p>${tags ? `<p class="sch-tags">${tags}</p>` : ''}${!largeOnly(x.title) && state.data.tours[x.id] ? `<label class="sch-pick"><input type="radio" name="filter-tour" value="${h(x.id)}"> 명단 1차 필터링</label>` : ''}</div>
       <button type="button" class="sch-fav" data-fav="${h(x.id)}" aria-pressed="${fav}" aria-label="${h(x.title)} 관심 대회 저장">${BOOKMARK}</button></li>`;
   }
   let schedulePeriod = 'upcoming', scheduleLimit = 50;
@@ -481,7 +538,7 @@
   }
   function schedule() {
     closeFilter();
-    const now = new Date(); now.setHours(0, 0, 0, 0);
+    const now = dateOf(tournamentDay());
     const today = ymd(now), region = ls.get('tw-region'), mine = favs();
     const upcoming = sched().filter(x => !x.d || (x.e || x.d) >= today).sort((a, b) => (a.d || '9999').localeCompare(b.d || '9999'));
     const past = schedulePeriod === 'past';
