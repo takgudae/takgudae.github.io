@@ -104,6 +104,7 @@
     if (state.booted) return;
     state.booted = true; state.data = pack.data; state.version = pack.version;
     window.__DATA = pack.data;
+    document.querySelector('.court-hero').insertAdjacentHTML('afterend', guideLink);
     startUsage();
     addScheduled(pack.data);
     show('app');
@@ -268,9 +269,28 @@
     finally { delete out.dataset.busy; }
   }
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; const b = $('installBtn'); if (b) b.hidden = false; });
-  function more() {
+  function setAccess(code, admin) {
+    state.code = code; state.admin = admin;
+    ls.set('tw-code', code); ls.set('tw-admin', admin ? '1' : '0');
+    $('nav').querySelector('[data-view="more"] span').textContent = admin ? '관리' : '더보기';
+  }
+  async function enterAdmin(e) {
+    e.preventDefault();
+    const form = e.currentTarget, button = form.querySelector('button'), msg = form.querySelector('[role=status]');
+    const code = form.elements.access.value.trim().toUpperCase();
+    button.disabled = true;
+    try {
+      const result = await api('hello', {code});
+      if (result.admin !== true) { msg.textContent = '일반 입장 코드예요. 관리자 코드를 입력해 주세요.'; return; }
+      if (!form.isConnected || state.view !== 'more') return;
+      setAccess(code, true); more(false);
+    } catch (err) { msg.textContent = errText(err); }
+    finally { button.disabled = false; }
+  }
+  function more(checkRole = true) {
     $('more').innerHTML = `<h2>${state.admin ? '관리' : '더보기'}</h2>${guideLink}
       ${state.admin ? '<section class="card2"><h3>이용 현황</h3><dl class="usage-counts"><div><dt>최근 5분 이용 기기</dt><dd id="activeCount">—</dd></div><div><dt>가입자 수</dt><dd id="memberCount">—</dd></div></dl><p class="sub" id="usageStatus" role="status">집계 중…</p><button class="btn small" type="button" id="usageReload">새로고침</button></section>' : ''}
+      ${state.admin ? '' : '<details class="card2"><summary>관리자 로그인</summary><form id="adminLogin" class="form"><p class="sub">최근 이용 기기와 가입자 수를 확인하려면 관리자 코드를 입력하세요.</p><label class="field"><span>관리자 코드</span><input type="password" name="access" required maxlength="128" autocomplete="off"></label><button class="btn primary" type="submit">관리 화면 열기</button><p role="status" class="msg"></p></form></details>'}
       <section class="card2"><h3>홈 화면에 설치</h3><p class="sub">설치하면 아이콘을 눌러 바로 열 수 있어요.<br>안드로이드(크롬·삼성 인터넷): 메뉴 → "홈 화면에 추가"<br>아이폰(사파리): 공유 버튼 → "홈 화면에 추가"</p><button type="button" class="btn primary" id="installBtn" ${installEvt ? '' : 'hidden'}>앱 설치</button></section>
       <section class="card2"><h3>접수 명단 검사</h3><p class="sub">타그로코리아·아이핑·에어핑 대회 링크를 넣으면 강원 선수의 신청 부수를 검사해요.</p>
         <form id="lform" class="form"><label class="field"><span>대회 링크</span><input id="lUrl" inputmode="url" placeholder="https://tagrokorea.co.kr/bbs/board.php?bo_table=gamecup&wr_id=..."></label>
@@ -282,6 +302,15 @@
     $('installBtn').addEventListener('click', async () => { if (installEvt) { installEvt.prompt(); installEvt = null; $('installBtn').hidden = true; } });
     $('outBtn').addEventListener('click', e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 나가요'; return; } logout(); });
     $('lform').addEventListener('submit', checkList);
+    $('adminLogin')?.addEventListener('submit', enterAdmin);
+    if (checkRole) {
+      const code = state.code;
+      api('hello').then(({admin}) => {
+        if (state.code !== code || typeof admin !== 'boolean' || admin === state.admin) return;
+        setAccess(code, admin);
+        if (state.view === 'more') more(false);
+      }).catch(() => {});
+    }
     if (state.admin) {
       $('accBtn').addEventListener('click', accuracy);
       $('usageReload').addEventListener('click', updateUsage);
