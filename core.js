@@ -35,7 +35,7 @@ const EASY = {
 function flagBlock(p){
   if (!p.f.length) return '';
   const lines = [...new Set(p.f.map(f => EASY[f[0]] || '대회 기록과 부수 정보가 달라 보이는 부분이 있어요.'))];
-  return `<section class="check-note"><h4>지난 기록 확인 필요</h4>${lines.map(t => `<p>${t}</p>`).join('')}<p class="hint">자동으로 찾은 표시라 틀릴 수 있어요.</p><details><summary>어떤 기록인지 보기</summary><ul class="flags">${p.f.map(f => `<li>${esc(f[1])}</li>`).join('')}</ul></details></section>`;
+  return `<section class="check-note"><h4>지난 기록 확인 필요</h4>${lines.map(t => `<p>${t}</p>`).join('')}<p class="hint">자동으로 찾은 표시라 틀릴 수 있어요.</p><details><summary>어떤 기록인지 보기</summary><ul class="flags">${p.f.map(f => `<li>${esc(f[1])}</li>`).join('')}</ul></details><button type="button" class="wrong-btn" data-wrong="${DATA.people.indexOf(p)}">사실과 달라요</button></section>`;
 }
 // 최근 2년 성적 비율. 기록이 5번보다 적으면 %를 숨긴다.
 function perfBlock(p){

@@ -256,3 +256,19 @@ body.big #nav button span{font-size:15px}
 .tourpick>summary::after{content:"";width:9px;height:9px;border:solid #19221a;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}
 .tourpick[open]>summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 .court-home .tourpick .tourbox{margin:0;padding:0 12px 12px}
+
+/* 이의 신청과 비밀글 (2026-11-30) */
+.wrong-btn{min-height:48px;padding:0 16px;border:1.5px solid #7a4a06;border-radius:12px;background:#fff;color:#4a2d04;font:700 16px var(--fb);cursor:pointer}
+.wrong-form{display:grid;gap:8px}.wrong-form[hidden]{display:none}
+.wrong-form label{display:grid;gap:4px;font-size:15px;font-weight:700}
+.wrong-form textarea{width:100%;box-sizing:border-box;min-height:84px;padding:10px;border:1px solid #cdb98f;border-radius:10px;background:#fff;color:#19221a;font:500 16px var(--fb)}
+.check-note .wrong-form .sub{margin:0;font-size:14px}
+svg.lock{width:18px;height:18px;margin-right:6px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.secret-check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:17px;font-weight:700;cursor:pointer}
+.secret-check input{width:22px;height:22px;accent-color:#244b35}
+#pwform h2{margin:0}
+ul.disputes{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+ul.disputes li{display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+ul.disputes p{margin:0}ul.disputes .body{white-space:pre-wrap;word-break:break-word}
+ul.disputes summary{min-height:36px;cursor:pointer;font-size:15px}ul.disputes details ul{margin:4px 0 0;padding-left:18px;font-size:14px}
+ul.disputes .row{display:flex;gap:8px;flex-wrap:wrap}ul.disputes .row .btn{min-height:46px}

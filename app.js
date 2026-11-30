@@ -14,7 +14,7 @@
     if (!r.ok) { const e = new Error(j.message || j.error || String(r.status)); e.code = j.error || 'http_' + r.status; e.status = r.status; throw e; }
     return j;
   }
-  const errText = e => ({ network: '인터넷 연결을 확인해 주세요.', wrong_code: '입장 코드가 맞지 않아요.', too_many: '코드를 여러 번 틀려서 잠시 막혔어요. 10분 뒤 다시 해 주세요.', admin_only: '관리자만 할 수 있어요.', empty: '빈칸을 채워 주세요.', not_found: '없는 글이에요.' }[e.code] || '잠시 뒤 다시 해 주세요. (' + (e.code || e.message) + ')');
+  const errText = e => ({ network: '인터넷 연결을 확인해 주세요.', wrong_code: '입장 코드가 맞지 않아요.', too_many: '코드를 여러 번 틀려서 잠시 막혔어요. 10분 뒤 다시 해 주세요.', admin_only: '관리자만 할 수 있어요.', empty: '빈칸을 채워 주세요.', not_found: '없는 글이에요.', secret: '비밀글이에요.', wrong_pw: '비밀번호가 맞지 않아요.', pw_locked: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 나중에 다시 해 주세요.', bad_pw: '글 비밀번호는 숫자 4자리예요.', reserved_name: '그 별명은 쓸 수 없어요.', slow_down: '짧은 시간에 너무 많이 올렸어요. 잠시 뒤 다시 해 주세요.' }[e.code] || '잠시 뒤 다시 해 주세요. (' + (e.code || e.message) + ')');
 
   // ---- 기기 저장소 (IndexedDB): 체육관에서 인터넷이 약해도 검색되게 데이터를 저장 ----
   const idb = () => new Promise((res, rej) => { const q = indexedDB.open('takgu', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
@@ -100,15 +100,61 @@
     },
   };
 
+  // ---- 이의 신청: 운영자가 내리기로 한 표시는 보이지 않게 한다 ----
+  const personKey = p => String(p.k || p.n); // 동명이인만 k가 있고, 나머지는 이름이 곧 구별값
+  const flagKey = f => f[0] + '|' + String(f[1]).replace(/\s+/g, ' ').trim().slice(0, 400);
+  function applyCleared(data, list) {
+    const map = new Map();
+    for (const c of list || []) {
+      const set = map.get(c.person_key) || new Set();
+      for (const f of c.flags || []) set.add(flagKey(f));
+      map.set(c.person_key, set);
+    }
+    for (const p of data.people) {
+      if (!p.f0) { if (!map.has(personKey(p))) continue; p.f0 = p.f; } // 원래 표시는 남겨 두어 되돌릴 수 있게
+      const set = map.get(personKey(p));
+      p.f = set ? p.f0.filter(f => !set.has(flagKey(f))) : p.f0;
+    }
+  }
+  const savedCleared = () => { try { return JSON.parse(ls.get('tw-cleared') || '[]'); } catch (e) { return []; } };
+  async function syncCleared() {
+    try {
+      const { cleared } = await api('dispute_cleared');
+      const next = JSON.stringify(cleared);
+      if (next === (ls.get('tw-cleared') || '[]')) return;
+      ls.set('tw-cleared', next); applyCleared(state.data, cleared);
+      if ($('q').value) runSearch();
+    } catch (e) {} // 연결이 안 되면 저장해 둔 목록을 그대로 쓴다
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-wrong]'); if (!b) return;
+    const open = b.nextElementSibling;
+    if (open) { open.hidden = !open.hidden; return; }
+    b.insertAdjacentHTML('afterend', `<form class="wrong-form" data-person="${h(b.dataset.wrong)}"><label>어떤 점이 다른가요?<textarea rows="3" maxlength="500" placeholder="예: 올해부터 5부로 올렸어요"></textarea></label><p class="sub">운영자만 읽어요. 전화번호는 적지 마세요.</p><button type="submit" class="btn primary big">운영자에게 보내기</button><p class="msg" role="status"></p></form>`);
+    b.nextElementSibling.querySelector('textarea').focus();
+  });
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest('.wrong-form'); if (!f) return;
+    e.preventDefault();
+    const p = state.data.people[Number(f.dataset.person)], body = f.querySelector('textarea').value.trim(), msg = f.querySelector('[role=status]'), btn = f.querySelector('button');
+    if (!body) { msg.textContent = '어떤 점이 다른지 적어 주세요.'; return; }
+    btn.disabled = true; msg.textContent = '보내는 중…';
+    try {
+      await api('dispute_create', { person_key: personKey(p), person_name: p.n, flags: p.f.map(x => [x[0], x[1]]), body });
+      f.innerHTML = '<p class="msg" role="status">운영자에게 보냈어요. 확인되면 표시를 내려요.</p>';
+    } catch (err) { btn.disabled = false; msg.textContent = errText(err); }
+  });
+
   function boot(pack) {
     if (state.booted) return;
     state.booted = true; state.data = pack.data; state.version = pack.version;
     window.__DATA = pack.data;
+    applyCleared(pack.data, savedCleared());
     startUsage();
     addScheduled(pack.data);
     show('app');
     const s = document.createElement('script'); s.src = 'core.js';
-    s.onload = () => { document.body.classList.add('ready'); linkBox(); setupEntryLookup(); route(); };
+    s.onload = () => { document.body.classList.add('ready'); linkBox(); setupEntryLookup(); route(); syncCleared(); };
     s.onerror = () => banner('화면을 불러오지 못했어요.', '다시 열기', () => location.reload());
     document.body.appendChild(s);
     $('nav').querySelector('[data-view="more"] span').textContent = state.admin ? '관리' : '더보기';
@@ -178,15 +224,17 @@
   // ---- 커뮤니티 ----
   const when = s => { const d = new Date(s); return isNaN(d) ? '' : `${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const box = () => $('community');
-  const myName = () => ls.get('tw-name');
-  const nameField = () => `<label class="field"><span>이름 (실명)</span><input id="cName" maxlength="20" autocomplete="name" value="${h(myName())}" placeholder="예: 홍길동"></label>`;
+  const myName = () => ls.get('tw-nick'); // 예전의 실명 저장값은 쓰지 않는다
+  const pwMemory = {}; // 맞게 연 비밀글의 비밀번호는 화면을 닫기 전까지만 기억한다
+  const LOCK = '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V7a6 6 0 0 1 12 0v3M5 10h14v11H5z"/></svg>';
+  const nameField = () => `<label class="field"><span>별명</span><input id="cName" maxlength="20" autocomplete="nickname" value="${h(myName())}" placeholder="예: 라켓초보"></label>`;
   const guideLink = '<a class="guide-link" href="#community-guide"><strong>공지</strong> 탁구원정대 사용 방법 <span aria-hidden="true">›</span></a>';
   function showGuide() {
     box().innerHTML = `<div class="chead"><a class="btn" href="#community">커뮤니티 목록</a></div>
       <article class="card2"><h2>탁구원정대 사용 방법</h2><p>탁구원정대는 무료 테스트 중입니다.</p>
       <h3>전국 대회 찾기</h3><p><a href="#schedule">대회일정</a>에서 예정 대회와 지난 대회를 볼 수 있어요. 지역을 고르고 대회명을 눌러 요강과 최신 일정을 확인하세요.</p>
       <h3>선수 부수 확인하기</h3><p><a href="#search">검색·판정</a>에서 <b>판정할 대회</b>를 고른 뒤 선수 이름을 입력하세요. 글자가 작으면 사진 위의 <b>큰 글씨</b>를 누르세요. 오더지에 여러 선수가 있으면 사진을 찍거나 앨범에서 골라 한 번에 확인할 수 있어요. 판정은 참고용이며 최종 판단은 대회 운영진이 합니다.</p>
-      <h3>문의와 오류 제보</h3><p><a href="#community-new">커뮤니티에 질문하기</a>에서 문제가 생긴 화면과 상황을 알려 주세요. 게시물은 실명으로 표시되니 연락처나 오더지 사진은 올리지 마세요.</p>
+      <h3>문의와 오류 제보</h3><p><a href="#community-new">커뮤니티에 질문하기</a>에서 문제가 생긴 화면과 상황을 알려 주세요. 커뮤니티는 별명으로 쓰고, <b>비밀글</b>은 글쓴이와 운영자만 봐요. 연락처나 오더지 사진은 올리지 마세요. 선수 카드의 표시가 사실과 다르면 <b>사실과 달라요</b>를 눌러 알려 주세요.</p>
       <h3>테스트 이용 통계</h3><p>입장 코드만 있으면 이용할 수 있어요. 앱이 화면에 열려 있는 동안 임의의 브라우저 식별자로 최근 5분간 이용 기기 수를 집계해요. 같은 브라우저에서 여러 탭을 열어도 한 번으로 세어요.</p></article>`;
   }
   let cSeq = 0;
@@ -195,20 +243,23 @@
     if (arg === 'guide') return showGuide();
     if (arg === 'new') return writeForm();
     if (arg) return postView(Number(arg), seq);
-    box().innerHTML = '<div class="chead"><h2>커뮤니티</h2><a class="btn primary" href="#community-new">질문하기</a></div><p class="sub">대회, 부수, 앱에 대해 실명으로 자유롭게 물어보세요.</p>' + guideLink + '<div id="plist"><p class="sub">불러오는 중…</p></div>';
+    box().innerHTML = '<div class="chead"><h2>커뮤니티</h2><a class="btn primary" href="#community-new">질문하기</a></div><p class="sub">별명으로 자유롭게 물어보세요. 비밀글도 쓸 수 있어요.</p>' + guideLink + '<div id="plist"><p class="sub">불러오는 중…</p></div>';
     try {
       const r = await api('posts'); if (seq !== cSeq) return;
-      $('plist').innerHTML = r.posts.length ? '<ul class="posts">' + r.posts.map(p => `<li><a href="#community-${p.id}"><b>${h(p.title)}</b><span>${h(p.author)} · ${when(p.created_at)} · 댓글 ${(p.comments && p.comments[0] && p.comments[0].count) || 0}</span></a></li>`).join('') + '</ul>' : '<p class="empty">아직 글이 없어요. 첫 질문을 남겨 보세요.</p>';
+      $('plist').innerHTML = r.posts.length ? '<ul class="posts">' + r.posts.map(p => `<li><a href="#community-${p.id}">${p.secret && !p.title ? `<b>${LOCK}비밀글이에요</b><span>글쓴이와 운영자만 볼 수 있어요 · ${when(p.created_at)}</span>` : `<b>${p.secret ? LOCK : ''}${h(p.title)}</b><span>${h(p.author)} · ${when(p.created_at)} · 댓글 ${(p.comments && p.comments[0] && p.comments[0].count) || 0}</span>`}</a></li>`).join('') + '</ul>' : '<p class="empty">아직 글이 없어요. 첫 질문을 남겨 보세요.</p>';
     } catch (e) { if (seq === cSeq) $('plist').innerHTML = `<p class="empty">${h(errText(e))}</p>`; }
   }
   function writeForm() {
-    box().innerHTML = `<div class="chead"><h2>질문하기</h2><a class="btn" href="#community">목록</a></div><form id="pform" class="form">${nameField()}<label class="field"><span>제목</span><input id="cTitle" maxlength="80"></label><label class="field"><span>내용</span><textarea id="cBody" rows="7" maxlength="4000"></textarea></label><p class="sub">실명으로 올라가요. 다른 사람의 연락처나 개인정보는 적지 마세요.</p><button class="btn primary big" type="submit">올리기</button><p class="msg" id="cMsg" role="status"></p></form>`;
+    box().innerHTML = `<div class="chead"><h2>질문하기</h2><a class="btn" href="#community">목록</a></div><form id="pform" class="form">${nameField()}<label class="field"><span>제목</span><input id="cTitle" maxlength="80"></label><label class="field"><span>내용</span><textarea id="cBody" rows="7" maxlength="4000"></textarea></label><p class="sub">별명으로 올라가요. 다른 사람의 연락처나 개인정보는 적지 마세요.</p><label class="secret-check"><input type="checkbox" id="cSecret"> 비밀글로 쓰기</label><label class="field" id="cPwWrap" hidden><span>글 비밀번호 (숫자 4자리, 글을 다시 볼 때 필요해요)</span><input id="cPw" inputmode="numeric" maxlength="4" autocomplete="off"></label><button class="btn primary big" type="submit">올리기</button><p class="msg" id="cMsg" role="status"></p></form>`;
+    $('cSecret').addEventListener('change', e => { $('cPwWrap').hidden = !e.target.checked; });
     $('pform').addEventListener('submit', async e => {
       e.preventDefault();
       const author = $('cName').value.trim(), title = $('cTitle').value.trim(), body = $('cBody').value.trim();
-      if (author.length < 2 || !title || !body) { $('cMsg').textContent = '이름(2글자 이상), 제목, 내용을 모두 적어 주세요.'; return; }
+      if (author.length < 2 || !title || !body) { $('cMsg').textContent = '별명(2글자 이상), 제목, 내용을 모두 적어 주세요.'; return; }
+      const secret = $('cSecret').checked, pw = $('cPw').value.trim();
+      if (secret && !/^\d{4}$/.test(pw)) { $('cMsg').textContent = '글 비밀번호는 숫자 4자리로 적어 주세요.'; return; }
       const btn = e.target.querySelector('button'); btn.disabled = true; $('cMsg').textContent = '올리는 중…';
-      try { const r = await api('post_create', { author, title, body }); ls.set('tw-name', author); location.hash = 'community-' + r.id; }
+      try { const r = await api('post_create', { author, title, body, secret, pw: secret ? pw : undefined }); ls.set('tw-nick', author); ls.del('tw-name'); if (secret) pwMemory[r.id] = pw; location.hash = 'community-' + r.id; }
       catch (err) { btn.disabled = false; $('cMsg').textContent = errText(err); }
     });
   }
@@ -216,17 +267,32 @@
   async function postView(id, seq) {
     box().innerHTML = '<div class="chead"><a class="btn" href="#community">목록</a></div><p class="sub">불러오는 중…</p>';
     try {
-      const { post, comments } = await api('post', { id }); if (seq !== cSeq) return;
-      box().innerHTML = `<div class="chead"><a class="btn" href="#community">목록</a>${delBtn('post_delete', post.id)}</div><article class="post"><h2>${h(post.title)}</h2><p class="by">${h(post.author)} · ${when(post.created_at)}</p><p class="body">${h(post.body)}</p></article><h3>댓글 ${comments.length}</h3><ul class="comments">${comments.map(c => `<li><p class="by">${h(c.author)} · ${when(c.created_at)} ${delBtn('comment_delete', c.id)}</p><p class="body">${h(c.body)}</p></li>`).join('')}</ul><form id="rform" class="form">${nameField()}<label class="field"><span>댓글</span><textarea id="cBody" rows="3" maxlength="2000"></textarea></label><button class="btn primary big" type="submit">댓글 올리기</button><p class="msg" id="cMsg" role="status"></p></form>`;
+      const { post, comments } = await api('post', { id, pw: pwMemory[id] }); if (seq !== cSeq) return;
+      box().innerHTML = `<div class="chead"><a class="btn" href="#community">목록</a>${delBtn('post_delete', post.id)}</div><article class="post"><h2>${post.secret ? LOCK : ''}${h(post.title)}</h2><p class="by">${h(post.author)} · ${when(post.created_at)}</p><p class="body">${h(post.body)}</p></article><h3>댓글 ${comments.length}</h3><ul class="comments">${comments.map(c => `<li><p class="by">${h(c.author)} · ${when(c.created_at)} ${delBtn('comment_delete', c.id)}</p><p class="body">${h(c.body)}</p></li>`).join('')}</ul><form id="rform" class="form">${nameField()}<label class="field"><span>댓글</span><textarea id="cBody" rows="3" maxlength="2000"></textarea></label><button class="btn primary big" type="submit">댓글 올리기</button><p class="msg" id="cMsg" role="status"></p></form>`;
       $('rform').addEventListener('submit', async e => {
         e.preventDefault();
         const author = $('cName').value.trim(), body = $('cBody').value.trim();
-        if (author.length < 2 || !body) { $('cMsg').textContent = '이름(2글자 이상)과 댓글을 적어 주세요.'; return; }
+        if (author.length < 2 || !body) { $('cMsg').textContent = '별명(2글자 이상)과 댓글을 적어 주세요.'; return; }
         const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
-        try { await api('comment_create', { post_id: post.id, author, body }); ls.set('tw-name', author); postView(post.id, ++cSeq); }
+        try { await api('comment_create', { post_id: post.id, author, body, pw: pwMemory[post.id] }); ls.set('tw-nick', author); postView(post.id, ++cSeq); }
         catch (err) { btn.disabled = false; $('cMsg').textContent = errText(err); }
       });
-    } catch (e) { if (seq === cSeq) box().innerHTML = `<div class="chead"><a class="btn" href="#community">목록</a></div><p class="empty">${h(errText(e))}</p>`; }
+    } catch (e) {
+      if (seq !== cSeq) return;
+      if (e.code === 'secret' || e.code === 'wrong_pw') return askPassword(id, e.code === 'wrong_pw' ? errText(e) : '');
+      box().innerHTML = `<div class="chead"><a class="btn" href="#community">목록</a></div><p class="empty">${h(errText(e))}</p>`;
+    }
+  }
+  function askPassword(id, message) {
+    delete pwMemory[id];
+    box().innerHTML = `<div class="chead"><a class="btn" href="#community">목록</a></div><form id="pwform" class="form"><h2>${LOCK}비밀글이에요</h2><label class="field"><span>글 비밀번호 (숫자 4자리)</span><input id="vPw" inputmode="numeric" maxlength="4" autocomplete="off"></label><button class="btn primary big" type="submit">열기</button><p class="msg" id="vMsg" role="status">${h(message)}</p></form>`;
+    $('vPw').focus();
+    $('pwform').addEventListener('submit', e => {
+      e.preventDefault();
+      const pw = $('vPw').value.trim();
+      if (!/^\d{4}$/.test(pw)) { $('vMsg').textContent = '숫자 4자리를 적어 주세요.'; return; }
+      pwMemory[id] = pw; postView(id, ++cSeq);
+    });
   }
   $('community').addEventListener('click', async e => {
     const b = e.target.closest('[data-del]'); if (!b) return;
@@ -291,6 +357,22 @@
     } catch (err) { msg.textContent = errText(err); }
     finally { button.disabled = false; }
   }
+  const DISPUTE = { open: '확인 전', cleared: '표시 내림', kept: '그대로 둠' };
+  async function loadDisputes() {
+    const out = $('dispOut'); if (!out) return;
+    try {
+      const { disputes } = await api('dispute_list'); if (out !== $('dispOut')) return;
+      disputes.sort((a, b) => (b.status === 'open') - (a.status === 'open'));
+      const act = (d, status, label) => `<button type="button" class="btn" data-decide="${status}" data-id="${d.id}">${label}</button>`;
+      out.innerHTML = disputes.length ? '<ul class="disputes">' + disputes.map(d => `<li><p class="by"><b>${h(d.person_name)}</b> · ${when(d.created_at)} · ${DISPUTE[d.status] || ''}</p><p class="body">${h(d.body)}</p><details><summary>표시 내용 ${(d.flags || []).length}건</summary><ul>${(d.flags || []).map(f => `<li>${h(f[1])}</li>`).join('')}</ul></details><div class="row">${d.status === 'open' ? act(d, 'cleared', '표시 내리기') + act(d, 'kept', '그대로 두기') : act(d, 'open', '다시 검토')}</div></li>`).join('') + '</ul>' : '<p class="sub">받은 신청이 없어요.</p>';
+    } catch (e) { if (out === $('dispOut')) out.innerHTML = `<p class="sub">${h(errText(e))}</p>`; }
+  }
+  $('more').addEventListener('click', async e => {
+    const b = e.target.closest('[data-decide]'); if (!b) return;
+    b.disabled = true;
+    try { await api('dispute_decide', { id: Number(b.dataset.id), status: b.dataset.decide }); await syncCleared(); loadDisputes(); }
+    catch (err) { b.disabled = false; b.textContent = errText(err); }
+  });
   function more(checkRole = true) {
     const rosterForm = $('kForm');
     $('more').innerHTML = `<h2>${state.admin ? '관리' : '더보기'}</h2>
@@ -301,6 +383,7 @@
     $('outBtn').before(rosterForm);
     const adminBox = $('adminLogin')?.closest('details');
     if (adminBox) $('outBtn').before(adminBox); // 관리자 로그인은 맨 아래
+    if (state.admin) { rosterForm.insertAdjacentHTML('beforebegin', '<section class="card2"><h3>이의 신청</h3><div id="dispOut"><p class="sub">불러오는 중…</p></div></section>'); loadDisputes(); }
     $('outBtn').addEventListener('click', e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 나가요'; return; } logout(); });
     $('adminLogin')?.addEventListener('submit', enterAdmin);
     if (checkRole) {
