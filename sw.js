@@ -1,4 +1,4 @@
-const CACHE = 'tw-menu-cleanup-v1';
+const CACHE = 'tw-entry-lookup-v1';
 const SHELL = ["./","index.html","core.js","core.css","app.css","court.jpg","app.js","config.js","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(path => new Request(path, {cache:'reload'})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

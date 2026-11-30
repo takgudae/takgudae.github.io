@@ -96,6 +96,7 @@ document.addEventListener('change', e => {
   }
 });
 function runSearch(){
+  document.dispatchEvent(new Event('tour-search'));
   const q=document.getElementById('q').value.replace(/\s+/g,''); const out=document.getElementById('searchOut');
   if(q.length<2){out.innerHTML='';return;}
   const xs=DATA.people.filter(p=>p.n.includes(q)).sort((a,b)=>(b.n===q)-(a.n===q)||(a.n===b.n?(LET.get(a.k)||'').localeCompare(LET.get(b.k)||''):0)||(b.ps?.n||0)-(a.ps?.n||0)).slice(0,10);

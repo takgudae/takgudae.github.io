@@ -108,7 +108,7 @@
     addScheduled(pack.data);
     show('app');
     const s = document.createElement('script'); s.src = 'core.js';
-    s.onload = () => { document.body.classList.add('ready'); linkBox(); route(); };
+    s.onload = () => { document.body.classList.add('ready'); linkBox(); setupEntryLookup(); route(); };
     s.onerror = () => banner('화면을 불러오지 못했어요.', '다시 열기', () => location.reload());
     document.body.appendChild(s);
     $('nav').querySelector('[data-view="more"] span').textContent = state.admin ? '관리' : '더보기';
@@ -133,6 +133,7 @@
     if (state.view === 'community') community(arg);
     if (state.view === 'more') more();
     window.scrollTo(0, 0);
+    if (v === 'more' && arg === 'roster') $('kUrl').focus();
   }
   window.addEventListener('hashchange', () => { if (document.body.classList.contains('ready')) route(); });
   $('nav').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) location.hash = b.dataset.view; });
@@ -284,11 +285,13 @@
     finally { button.disabled = false; }
   }
   function more(checkRole = true) {
+    const rosterForm = $('kForm');
     $('more').innerHTML = `<h2>${state.admin ? '관리' : '더보기'}</h2>
       ${state.admin ? '<section class="card2"><h3>이용 현황</h3><dl class="usage-counts"><div><dt>최근 5분 이용 기기</dt><dd id="activeCount">—</dd></div><div><dt>가입자 수</dt><dd id="memberCount">—</dd></div></dl><p class="sub" id="usageStatus" role="status">집계 중…</p><button class="btn small" type="button" id="usageReload">새로고침</button></section>' : ''}
       ${state.admin ? '' : '<details class="card2"><summary>관리자 로그인</summary><form id="adminLogin" class="form"><p class="sub">최근 이용 기기와 가입자 수를 확인하려면 관리자 코드를 입력하세요.</p><label class="field"><span>관리자 코드</span><input type="password" name="access" required maxlength="128" autocomplete="off"></label><button class="btn primary" type="submit">관리 화면 열기</button><p role="status" class="msg"></p></form></details>'}
       ${state.admin ? `<section class="card2"><h3>판정 정확도</h3><button type="button" class="btn" id="accBtn">기록 불러오기</button><div id="accOut"></div></section>` : ''}
       <button type="button" class="btn quiet" id="outBtn">이 기기에서 나가기</button>`;
+    if (rosterForm) $('outBtn').before(rosterForm);
     $('outBtn').addEventListener('click', e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 나가요'; return; } logout(); });
     $('adminLogin')?.addEventListener('submit', enterAdmin);
     if (checkRole) {
@@ -361,10 +364,9 @@
       else data.tours[x.id] = { d: x.d, e: x.e || x.d, t: x.title, l: 'city', s: (x.types || []).includes('오픈') ? 'open' : 'local', u: x.url, sched: 1, y: (data.yogang || {})[x.id] ? 1 : 0 };
     }
   }
-  // 검색 화면: 대회를 고르고 접수 명단 링크를 붙여 넣으면 1차로 거른다 (입장 코드가 있으면 누구나)
+  // 더보기 화면에서 쓰는 명단 검사 폼은 탭을 오가도 입력과 결과를 유지한다.
   function linkBox() {
-    if (!$('photoDivWrap')) return;
-    $('photoDivWrap').insertAdjacentHTML('afterend', `<form class="linkbox form" id="kForm">
+    $('more').insertAdjacentHTML('beforeend', `<form class="linkbox form" id="kForm">
       <label class="field"><span>접수 명단 링크</span><input id="kUrl" type="url" inputmode="url" autocomplete="off" placeholder="타그로·아이핑·에어핑 대회 링크"></label>
       <div class="kopts" id="kOpts"><label>여자 환산 <select id="kFem"><option value="0">없음</option><option value="1">+1</option><option value="2">+2</option><option value="3">+3</option></select></label><label class="check"><input type="checkbox" id="kOpen" checked> 선~3부는 참고만</label></div>
       <p class="msg" id="kHow"></p>
@@ -373,7 +375,7 @@
     const draw = () => {
       const rule = curRule(), grp = rule && rule.grp;
       $('kOpts').hidden = !!grp;
-      $('kHow').textContent = grp ? `"${grp.n}"의 요강 조건으로 걸러요.${grp.pairMin ? ' 팀 부수합은 여기서 확인하지 않아요.' : ''}` : rule && rule.groups && rule.groups.length ? '위에서 부를 고르면 그 부의 요강 조건으로 걸러요. 지금은 협회 등록부수와 비교해요.' : rule ? '이 대회는 부별 조건이 없어 협회 등록부수와 비교해요.' : '대회를 고르면 그 대회 기준으로 걸러요. 지금은 협회 등록부수와 비교해요.';
+      $('kHow').textContent = grp ? `"${grp.n}"의 요강 조건으로 걸러요.${grp.pairMin ? ' 팀 부수합은 여기서 확인하지 않아요.' : ''}` : rule ? `선택 대회: ${rule.title}. 검색·판정에서 부를 선택할 수 있어요.` : '검색·판정에서 대회를 선택하면 해당 대회 기준을 적용해요.';
       if (!got) { $('kOut').innerHTML = ''; return; }
       const norm = s => String(s || '').replace(/제\s*\d+\s*회|\d{4}년?|\([^)]*\)|[^가-힣]/g, '');
       const p = norm(rule && rule.title), q = norm(got.title);
@@ -406,6 +408,49 @@
       finally { if (ticket === requestId) btn.disabled = false; }
     });
     pick();
+  }
+  function setupEntryLookup() {
+    $('searchOut').insertAdjacentHTML('beforebegin', '<div id="entryLookup" hidden><button type="button" class="btn" id="entryCheck">이번 대회 접수 여부 확인</button><p class="msg" id="entryAnswer" role="status"></p></div>');
+    let version = 0, previous = '', cache = null;
+    function sync() {
+      const name = $('q').value.replace(/\s+/g, '');
+      const key = JSON.stringify([photoSel.t, name]);
+      if (key !== previous) {
+        previous = key; version++;
+        $('entryAnswer').textContent = '';
+        $('entryCheck').disabled = false;
+      }
+      $('entryLookup').hidden = !photoSel.t || name.length < 2;
+    }
+    document.addEventListener('tour-search', sync);
+    sync();
+    $('entryCheck').addEventListener('click', async () => {
+      const id = photoSel.t, name = $('q').value.replace(/\s+/g, '');
+      const ticket = ++version, msg = $('entryAnswer');
+      $('entryCheck').disabled = true;
+      msg.textContent = '공개 접수 명단을 확인하고 있어요…';
+      try {
+        const event = sched().find(x => x.id === id);
+        const url = event?.url || state.data.tours[id]?.u;
+        let result;
+        if (url && /^https?:\/\//i.test(url)) {
+          if (cache?.url === url && Date.now() < cache.until) result = cache.result;
+          else {
+            result = await fetchList(url);
+            if (ticket !== version) return;
+            if (!result.note) cache = {url, result, until: Date.now() + 60000};
+          }
+        } else if (event?.entries?.length) result = {list:event.entries, note:'저장된 접수 명단 기준이에요.'};
+        else { msg.textContent = '이 대회는 확인할 수 있는 공개 명단이 없어요.'; return; }
+        if (ticket !== version) return;
+        const matches = result.list.filter(([, n]) => n === name);
+        const orgs = [...new Set(matches.map(([org]) => org).filter(Boolean))];
+        msg.textContent = (matches.length
+          ? `접수 명단에 ‘${name}’ 이름이 있어요.${orgs.length ? ' 등록 소속: ' + orgs.join(', ') : ' 동명이인 여부를 확인해 주세요.'}`
+          : `조회한 명단에서 ‘${name}’ 이름을 찾지 못했어요.`) + (result.note ? ' ' + result.note : '');
+      } catch (err) { if (ticket === version) msg.textContent = '접수 여부를 확인하지 못했어요. ' + listErr(err); }
+      finally { if (ticket === version) $('entryCheck').disabled = false; }
+    });
   }
   function judgeEntries(list, fem, openLow, sel) {
     const byKey = new Map();
@@ -574,11 +619,9 @@
       <p class="sch-foot">${h(liveMessage)}<br>저장 자료 · ${sc.checkedAt ? `${h(sc.checkedAt.slice(5).replace('-', '.'))} 확인` : '확인 날짜 없음'} · 타그로코리아·아이핑·에어핑에서 모아요.${(sc.failed || []).length ? ` 이번에 ${h(sc.failed.join(', '))}는 확인하지 못했어요.` : ''} 정확한 일정은 주최 측 공지를 보세요.</p>`;
   }
   $('schedule').addEventListener('change', e => { if (e.target.name === 'filter-tour') {
-      const row = e.target.closest('.sch');
-      row.append($('tourBox'));
       $('photoTour').value = e.target.value;
       $('photoTour').dispatchEvent(new Event('change'));
-      $('kUrl').focus();
+      location.hash = 'more-roster';
       return;
     }
     if (e.target.id === 'schRegion') { scheduleLimit = 50; ls.set('tw-region', e.target.value); schedule(); $('schRegion').focus(); } });
