@@ -109,16 +109,20 @@
     s.onload = () => { document.body.classList.add('ready'); route(); };
     s.onerror = () => banner('화면을 불러오지 못했어요.', '다시 열기', () => location.reload());
     document.body.appendChild(s);
-    $('nav').querySelector('[data-view="more"]').textContent = state.admin ? '관리' : '더보기';
+    $('nav').querySelector('[data-view="more"] span').textContent = state.admin ? '관리' : '더보기';
   }
 
   // ---- 아래 메뉴 ----
-  const VIEWS = ['search', 'rules', 'community', 'more'];
+  const VIEWS = ['search', 'schedule', 'check', 'community', 'more', 'rules'];
+  const TAB = { check: 'schedule', rules: 'more' }; // 아래 메뉴에 없는 화면이 속한 메뉴
   function route() {
     const [v, arg] = location.hash.replace('#', '').split('-');
     state.view = VIEWS.includes(v) ? v : 'search';
     for (const x of VIEWS) $('view-' + x).hidden = x !== state.view;
-    for (const b of $('nav').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.view === state.view ? 'page' : 'false');
+    for (const b of $('nav').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.view === (TAB[state.view] || state.view) ? 'page' : 'false');
+    document.body.classList.toggle('sched', state.view === 'schedule' || state.view === 'check');
+    if (state.view === 'schedule') schedule();
+    if (state.view === 'check') checkView(arg);
     if (state.view === 'rules') openRules();
     if (state.view === 'community') community(arg);
     if (state.view === 'more') more();
@@ -221,6 +225,7 @@
         <label class="check"><input type="checkbox" id="lOpen" checked> 선~3부는 오픈부수라 참고만</label>
         <button class="btn primary big" type="submit">검사하기</button><p class="msg" id="lMsg" role="status"></p></form><div id="lOut"></div></section>
       <section class="card2"><h3>판정 정확도</h3><button type="button" class="btn" id="accBtn">기록 불러오기</button><div id="accOut"></div></section>` : ''}
+      <section class="card2"><h3>대회 요강</h3><p class="sub">모아 둔 대회 요강을 조건별로 정리했어요. 대회일정에서 대회 이름을 눌러도 요강이 나와요.</p><a class="btn" href="#rules">요강 조건 정리 보기</a></section>
       <section class="card2"><h3>데이터</h3><p class="sub">선수 데이터 기준: ${h(d ? String(d).slice(0, 10) : '알 수 없음')} · 대회 ${Object.keys(state.data.tours || {}).length}건 · 판정은 참고용이고 최종 판단은 대회 운영진이 해요.</p>
       <button type="button" class="btn" id="outBtn">이 기기에서 나가기 (저장 데이터 삭제)</button></section>`;
     $('installBtn').addEventListener('click', async () => { if (installEvt) { installEvt.prompt(); installEvt = null; $('installBtn').hidden = true; } });
@@ -237,33 +242,102 @@
     let r;
     try { r = await api('tagro', { url }); } catch (err) { msg.textContent = err.code === 'bad_url' ? '타그로코리아 대회 링크만 검사할 수 있어요.' : errText(err); return; }
     const doc = new DOMParser().parseFromString(r.html, 'text/html');
-    const byKey = new Map(); let lines = 0;
+    const list = [];
     for (const tr of doc.querySelectorAll('tr')) {
       const td = [...tr.querySelectorAll('td')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
       if (td.length < 3 || !/^\d+$/.test(td[0])) continue;
-      for (const x of td[2].split(',')) { const m = x.trim().match(/^([가-힣]{2,4})\s*\(([^)]*)\)$/); if (!m) continue; lines++; const k = m[1] + '|' + td[1]; if (!byKey.has(k)) byKey.set(k, { name: m[1], org: td[1], raws: [] }); if (!byKey.get(k).raws.includes(m[2].trim())) byKey.get(k).raws.push(m[2].trim()); }
+      for (const x of td[2].split(',')) { const m = x.trim().match(/^([가-힣]{2,4})\s*\(([^)]*)\)$/); if (m) list.push([td[1], m[1], m[2].trim()]); }
     }
-    if (!lines) { msg.textContent = '명단에서 선수를 찾지 못했어요. 아직 명단이 공개되지 않았을 수 있어요.'; return; }
+    if (!list.length) { msg.textContent = '명단에서 선수를 찾지 못했어요. 아직 명단이 공개되지 않았을 수 있어요.'; return; }
+    msg.textContent = '';
+    out.innerHTML = judgedHtml(judgeEntries(list, Number($('lFem').value), $('lOpen').checked), r.title || '대회');
+  }
+  function judgeEntries(list, fem, openLow) {
+    const byKey = new Map();
+    for (const [org, name, raw] of list) { const k = name + '|' + org; if (!byKey.has(k)) byKey.set(k, { name, org, raws: [] }); if (!byKey.get(k).raws.includes(raw)) byKey.get(k).raws.push(raw); }
     const GW = /강원|춘천|원주|강릉|동해|태백|속초|삼척|홍천|횡성|영월|평창|정선|철원|화천|양구|인제|양양|고성/;
-    const fem = Number($('lFem').value), openLow = $('lOpen').checked;
-    const rows = []; const nameOnly = []; let none = 0;
+    const rows = []; let nameOnly = 0, none = 0;
     for (const p of byKey.values()) {
       const cands = findCands(p.name); if (!cands.length) { none++; continue; }
       const ch = choose(cands, p.org), gw = GW.test(p.org);
-      if (!ch.confirmed && !gw) { nameOnly.push(p); continue; }
+      if (!ch.confirmed && !gw) { nameOnly++; continue; }
       const c = cands[ch.i !== null ? ch.i : 0];
       const divs = p.raws.map(x => parseDiv(x)).filter(x => x !== null), worst = divs.length ? Math.max(...divs) : null;
       const rule = openLow && worst !== null && worst <= 3 ? { basis: 'open', fem: [], group: '' } : { basis: 'local', fem: fem ? [fem] : [], group: 'mix' };
-      rows.push({ p, c, ch, res: judge(c, worst, ch.confirmed, Date.now(), rule) });
+      rows.push({ p, c, res: judge(c, worst, ch.confirmed, Date.now(), rule) });
     }
     const ORDER = ['unfit', 'bad', 'check', 'nodiv', 'ok', 'unknown', 'ref'];
     rows.sort((a, b) => ORDER.indexOf(a.res.v) - ORDER.indexOf(b.res.v) || a.p.org.localeCompare(b.p.org, 'ko'));
+    return { rows, people: byKey.size, nameOnly, none };
+  }
+  function judgedHtml({ rows, people, nameOnly, none }, title) {
     const count = k => rows.filter(x => x.res.v === k).length;
-    msg.textContent = '';
-    out.innerHTML = `<p class="sum"><b>${h(r.title || '대회')}</b><br>신청 ${byKey.size}명 · 강원 기록 있는 선수 ${rows.length}명 · 부적합 의심 ${count('bad') + count('unfit')} · 확인 필요 ${count('check')} · 문제 안 보임 ${count('ok')} · 강원 기록 없음 ${none} · 이름만 같음 ${nameOnly.length}</p>` +
+    return `<p class="sum">${title ? `<b>${h(title)}</b><br>` : ''}신청 ${people}명 · 강원 기록 있는 선수 ${rows.length}명 · 부적합 의심 ${count('bad') + count('unfit')} · 확인 필요 ${count('check')} · 문제 안 보임 ${count('ok')} · 강원 기록 없음 ${none} · 이름만 같음 ${nameOnly}</p>` +
       rows.map(({ p, c, res }) => `<div class="verdict v-${res.v}"><div class="vhead"><span class="badge v-${res.v}">${h(VLABEL[res.v])}</span><b>${h(p.name)}</b><small>${h(p.org)} · 신청 ${h(p.raws.join('·'))}${c.reg ? ' · 협회 ' + h(c.reg.region + ' ' + dv(c.reg.div)) : ''}</small></div><ul>${(p.raws.length > 1 ? ['같은 소속에 이 이름이 여러 부수로 있어요. 두 사람인지 확인하세요'] : []).concat(res.why).map(w => `<li>${h(w)}</li>`).join('')}</ul></div>`).join('') +
       '<p class="sub">강원 자료만으로 본 참고 결과예요. 저장되지 않아요.</p>';
   }
+
+  // ---- 대회일정 (타임라인) ----
+  const CITIES = ['춘천', '원주', '강릉', '동해', '태백', '속초', '삼척', '홍천', '횡성', '영월', '평창', '정선', '철원', '화천', '양구', '인제', '고성', '양양'];
+  const WD = ['일', '월', '화', '수', '목', '금', '토'];
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const dateOf = s => new Date(s + 'T00:00:00');
+  const favs = () => { try { return new Set(JSON.parse(ls.get('tw-fav') || '[]')); } catch (e) { return new Set(); } };
+  const BOOKMARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12a1 1 0 0 1 1 1v16l-7-4.3-7 4.3v-16a1 1 0 0 1 1-1z"/></svg>';
+  const sched = () => (state.data.schedule && state.data.schedule.list) || [];
+  // 이번 주(일요일까지) → 이번 달 → 월별. 날짜가 없으면 맨 아래 "날짜 미정"
+  function groupName(x, now) {
+    if (!x.d) return '날짜 미정';
+    const sun = new Date(now); sun.setDate(now.getDate() + ((7 - now.getDay()) % 7));
+    if (x.d <= ymd(sun)) return '이번 주';
+    const d = dateOf(x.d), gap = (d.getFullYear() - now.getFullYear()) * 12 + d.getMonth() - now.getMonth();
+    if (gap === 0) return '이번 달';
+    return gap >= 12 ? `${d.getFullYear()}년 ${d.getMonth() + 1}월` : `${d.getMonth() + 1}월`;
+  }
+  function row(x, week, fav) {
+    const d = x.d ? dateOf(x.d) : null;
+    const nights = x.d && x.e > x.d ? Math.round((dateOf(x.e) - d) / 86400000) : 0;
+    const name = (state.data.yogang || {})[x.id] ? `<a class="sch-name" href="data/yogang/${h(x.id)}.txt">${h(x.title)}</a>`
+      : /^https:\/\//.test(x.url || '') ? `<a class="sch-name" href="${h(x.url)}" target="_blank" rel="noopener">${h(x.title)}</a>` : `<span class="sch-name">${h(x.title)}</span>`;
+    const cls = { '부수제': 'div', '오픈': 'open', '단체전': 'team' };
+    const tags = (x.types || []).map(t => `<span class="tg tg-${cls[t] || 'team'}">${h(t)}</span>`).join('') +
+      (x.entries && x.entries.length ? `<a class="tg tg-check" href="#check-${h(x.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.500V19M10 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM15.500 9l2 2 3.500-4"/></svg>명단 판정 가능</a>` : '');
+    return `<li class="sch${week ? ' week' : ''}"><div class="sch-date">${d ? `<b>${d.getDate()}</b><span>${WD[d.getDay()]}</span>` : '<span>미정</span>'}</div>
+      <div class="sch-main">${name}<p class="sch-place">${h(x.place || '장소 미정')}${nights ? ` · ${nights}박 ${nights + 1}일` : ''}</p>${tags ? `<p class="sch-tags">${tags}</p>` : ''}</div>
+      <button type="button" class="sch-fav" data-fav="${h(x.id)}" aria-pressed="${fav}" aria-label="${h(x.title)} 관심 대회 저장">${BOOKMARK}</button></li>`;
+  }
+  function schedule() {
+    const now = new Date(); now.setHours(0, 0, 0, 0);
+    const today = ymd(now), region = ls.get('tw-region'), mine = favs();
+    const upcoming = sched().filter(x => !x.d || (x.e || x.d) >= today).sort((a, b) => (a.d || '9999').localeCompare(b.d || '9999'));
+    const list = upcoming.filter(x => !region || x.city === region);
+    const groups = new Map(); for (const x of list) { const g = groupName(x, now); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); }
+    const body = list.length ? [...groups].map(([g, xs]) => `<h3 class="sch-group">${h(g)}</h3><ul class="sch-list">${xs.map(x => row(x, g === '이번 주', mine.has(x.id))).join('')}</ul>`).join('')
+      : upcoming.length ? `<div class="sch-empty"><p><b>${h(region)}에 예정된 대회가 없어요.</b></p><button type="button" class="btn primary" data-region-all>전체 지역 보기</button></div>`
+      : '<div class="sch-empty"><p><b>예정된 강원 대회가 아직 없어요.</b></p><p>대회 사이트에 새 대회가 올라오면 매주 월요일 갱신 때 여기에 추가돼요.</p></div>';
+    const sc = state.data.schedule || {};
+    $('schedule').innerHTML = `<div class="sch-head"><h2>대회일정</h2><label class="sch-region"><span class="sr">지역 고르기</span><select id="schRegion"><option value="">전체</option>${CITIES.map(c => `<option${c === region ? ' selected' : ''}>${c}</option>`).join('')}</select></label></div>${body}
+      <p class="sch-foot">${sc.checkedAt ? `${h(sc.checkedAt.slice(5).replace('-', '.'))} 확인` : '확인 날짜 없음'} · 타그로코리아·아이핑·에어핑에서 모아요.${(sc.failed || []).length ? ` 이번에 ${h(sc.failed.join(', '))}는 확인하지 못했어요.` : ''} 정확한 일정은 주최 측 공지를 보세요.</p>`;
+  }
+  $('schedule').addEventListener('change', e => { if (e.target.id === 'schRegion') { ls.set('tw-region', e.target.value); schedule(); $('schRegion').focus(); } });
+  $('schedule').addEventListener('click', e => {
+    if (e.target.closest('[data-region-all]')) { ls.set('tw-region', ''); schedule(); return; }
+    const b = e.target.closest('[data-fav]'); if (!b) return;
+    const set = favs(), id = b.dataset.fav, on = !set.has(id); if (on) set.add(id); else set.delete(id);
+    ls.set('tw-fav', JSON.stringify([...set])); b.setAttribute('aria-pressed', String(on));
+  });
+  // 대회별 명단 판정 화면
+  function checkView(id) {
+    const x = sched().find(q => q.id === id), box = $('check');
+    if (!x || !x.entries || !x.entries.length) { box.innerHTML = '<div class="chead"><a class="btn" href="#schedule">대회일정</a></div><p class="empty">이 대회는 판정할 신청 명단이 없어요.</p>'; return; }
+    const rule = ((state.data.tours || {})[id] || {}).rule, fem = rule && rule.fem && rule.fem.length ? Math.max(...rule.fem) : 3;
+    box.innerHTML = `<div class="chead"><a class="btn" href="#schedule">대회일정</a></div><h2>${h(x.title)}</h2><p class="sub">신청자 명단 ${h((state.data.schedule.checkedAt || '').slice(5).replace('-', '.'))} 기준이에요. 그 뒤 바뀐 내용은 다음 갱신 때 반영돼요. 아래 조건은 대회 요강에 맞게 바꾸세요.</p>
+      <div class="form"><label class="field"><span>여자 환산 (남자·혼성부)</span><select id="vFem">${[0, 1, 2, 3].map(n => `<option value="${n}"${n === fem ? ' selected' : ''}>${n ? '+' + n : '없음'}</option>`).join('')}</select></label>
+      <label class="check"><input type="checkbox" id="vOpen" checked> 선~3부는 오픈부수라 참고만</label></div><div id="vOut"></div>`;
+    const draw = () => { $('vOut').innerHTML = judgedHtml(judgeEntries(x.entries, Number($('vFem').value), $('vOpen').checked), ''); };
+    $('vFem').addEventListener('change', draw); $('vOpen').addEventListener('change', draw); draw();
+  }
+
   async function accuracy() {
     const out = $('accOut'); out.innerHTML = '<p class="sub">불러오는 중…</p>';
     try {
