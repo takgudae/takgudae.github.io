@@ -170,12 +170,22 @@
   const box = () => $('community');
   const myName = () => ls.get('tw-name');
   const nameField = () => `<label class="field"><span>이름 (실명)</span><input id="cName" maxlength="20" autocomplete="name" value="${h(myName())}" placeholder="예: 홍길동"></label>`;
+  const guideLink = '<a class="guide-link" href="#community-guide"><strong>공지</strong> 탁구원정대 사용 방법 <span aria-hidden="true">›</span></a>';
+  function showGuide() {
+    box().innerHTML = `<div class="chead"><a class="btn" href="#community">커뮤니티 목록</a></div>
+      <article class="card2"><h2>탁구원정대 사용 방법</h2><p>탁구원정대는 무료 테스트 중입니다.</p>
+      <h3>전국 대회 찾기</h3><p><a href="#schedule">대회일정</a>에서 예정 대회와 지난 대회를 볼 수 있어요. 지역을 고르고 대회명을 눌러 요강과 최신 일정을 확인하세요.</p>
+      <h3>선수 부수 확인하기</h3><p><a href="#search">검색·판정</a>에서 대회를 선택하고 선수 이름을 입력하세요. 오더지에 여러 선수가 있으면 사진을 찍거나 앨범에서 골라 한 번에 확인할 수 있어요. 판정은 참고용이며 최종 판단은 대회 운영진이 합니다.</p>
+      <h3>다음에 바로 열기</h3><p><a href="#more">더보기</a>에서 홈 화면에 추가하는 방법을 확인하세요.</p>
+      <h3>문의와 오류 제보</h3><p><a href="#community-new">커뮤니티에 질문하기</a>에서 문제가 생긴 화면과 상황을 알려 주세요. 게시물은 실명으로 표시되니 연락처나 오더지 사진은 올리지 마세요.</p></article>`;
+  }
   let cSeq = 0;
   async function community(arg) {
     const seq = ++cSeq;
+    if (arg === 'guide') return showGuide();
     if (arg === 'new') return writeForm();
     if (arg) return postView(Number(arg), seq);
-    box().innerHTML = '<div class="chead"><h2>커뮤니티</h2><a class="btn primary" href="#community-new">질문하기</a></div><p class="sub">대회, 부수, 앱에 대해 실명으로 자유롭게 물어보세요.</p><div id="plist"><p class="sub">불러오는 중…</p></div>';
+    box().innerHTML = '<div class="chead"><h2>커뮤니티</h2><a class="btn primary" href="#community-new">질문하기</a></div><p class="sub">대회, 부수, 앱에 대해 실명으로 자유롭게 물어보세요.</p>' + guideLink + '<div id="plist"><p class="sub">불러오는 중…</p></div>';
     try {
       const r = await api('posts'); if (seq !== cSeq) return;
       $('plist').innerHTML = r.posts.length ? '<ul class="posts">' + r.posts.map(p => `<li><a href="#community-${p.id}"><b>${h(p.title)}</b><span>${h(p.author)} · ${when(p.created_at)} · 댓글 ${(p.comments && p.comments[0] && p.comments[0].count) || 0}</span></a></li>`).join('') + '</ul>' : '<p class="empty">아직 글이 없어요. 첫 질문을 남겨 보세요.</p>';
@@ -220,7 +230,7 @@
   let installEvt = null;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; const b = $('installBtn'); if (b) b.hidden = false; });
   function more() {
-    $('more').innerHTML = `<h2>${state.admin ? '관리' : '더보기'}</h2>
+    $('more').innerHTML = `<h2>${state.admin ? '관리' : '더보기'}</h2>${guideLink}
       <section class="card2"><h3>홈 화면에 설치</h3><p class="sub">설치하면 아이콘을 눌러 바로 열 수 있어요.<br>안드로이드(크롬·삼성 인터넷): 메뉴 → "홈 화면에 추가"<br>아이폰(사파리): 공유 버튼 → "홈 화면에 추가"</p><button type="button" class="btn primary" id="installBtn" ${installEvt ? '' : 'hidden'}>앱 설치</button></section>
       ${state.admin ? `<section class="card2"><h3>접수 명단 검사</h3><p class="sub">타그로코리아·아이핑·에어핑 대회 링크를 넣으면 강원 선수의 신청 부수를 검사해요.</p>
         <form id="lform" class="form"><label class="field"><span>대회 링크</span><input id="lUrl" inputmode="url" placeholder="https://tagrokorea.co.kr/bbs/board.php?bo_table=gamecup&wr_id=..."></label>
