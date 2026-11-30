@@ -517,6 +517,12 @@
     } catch (e) { out.innerHTML = `<p class="empty">${h(errText(e))}</p>`; }
   }
 
+  // 위쪽 제목(점 포함)을 누르면 홈(검색·판정) 맨 위로 간다
+  document.querySelector('#app header h1').addEventListener('click', e => {
+    e.preventDefault();
+    if (location.hash !== '#search') location.hash = 'search';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   // ---- 시작 ----
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (/KAKAOTALK/i.test(navigator.userAgent || '')) $('kakao').hidden = false;
