@@ -222,16 +222,17 @@
   function more() {
     $('more').innerHTML = `<h2>${state.admin ? '관리' : '더보기'}</h2>
       <section class="card2"><h3>홈 화면에 설치</h3><p class="sub">설치하면 아이콘을 눌러 바로 열 수 있어요.<br>안드로이드(크롬·삼성 인터넷): 메뉴 → "홈 화면에 추가"<br>아이폰(사파리): 공유 버튼 → "홈 화면에 추가"</p><button type="button" class="btn primary" id="installBtn" ${installEvt ? '' : 'hidden'}>앱 설치</button></section>
-      ${state.admin ? `<section class="card2"><h3>접수 명단 검사</h3><p class="sub">타그로코리아·아이핑·에어핑 대회 링크를 넣으면 강원 선수의 신청 부수를 검사해요.</p>
+      <section class="card2"><h3>접수 명단 검사</h3><p class="sub">타그로코리아·아이핑·에어핑 대회 링크를 넣으면 강원 선수의 신청 부수를 검사해요.</p>
         <form id="lform" class="form"><label class="field"><span>대회 링크</span><input id="lUrl" inputmode="url" placeholder="https://tagrokorea.co.kr/bbs/board.php?bo_table=gamecup&wr_id=..."></label>
         <label class="field"><span>여자 환산 (남자·혼성부)</span><select id="lFem"><option value="0">없음</option><option value="1">+1</option><option value="2">+2</option><option value="3" selected>+3</option></select></label>
         <label class="check"><input type="checkbox" id="lOpen" checked> 선~3부는 오픈부수라 참고만</label>
         <button class="btn primary big" type="submit">검사하기</button><p class="msg" id="lMsg" role="status"></p></form><div id="lOut"></div></section>
-      <section class="card2"><h3>판정 정확도</h3><button type="button" class="btn" id="accBtn">기록 불러오기</button><div id="accOut"></div></section>` : ''}
+      ${state.admin ? `<section class="card2"><h3>판정 정확도</h3><button type="button" class="btn" id="accBtn">기록 불러오기</button><div id="accOut"></div></section>` : ''}
       <button type="button" class="btn quiet" id="outBtn">이 기기에서 나가기</button>`;
     $('installBtn').addEventListener('click', async () => { if (installEvt) { installEvt.prompt(); installEvt = null; $('installBtn').hidden = true; } });
     $('outBtn').addEventListener('click', e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 나가요'; return; } logout(); });
-    if (state.admin) { $('lform').addEventListener('submit', checkList); $('accBtn').addEventListener('click', accuracy); }
+    $('lform').addEventListener('submit', checkList);
+    if (state.admin) $('accBtn').addEventListener('click', accuracy);
   }
 
   // 접수 명단 검사: 타그로 신청자 표를 읽어 core.js의 같은 판정 규칙을 적용. 결과는 저장하지 않는다
@@ -300,9 +301,9 @@
       else data.tours[x.id] = { d: x.d, t: x.title, l: 'city', s: (x.types || []).includes('오픈') ? 'open' : 'local', u: x.url, sched: 1, y: (data.yogang || {})[x.id] ? 1 : 0 };
     }
   }
-  // 검색 화면: 대회를 고르고 접수 명단 링크를 붙여 넣으면 1차로 거른다 (서버가 명단 가져오기를 관리자에게만 허용)
+  // 검색 화면: 대회를 고르고 접수 명단 링크를 붙여 넣으면 1차로 거른다 (입장 코드가 있으면 누구나)
   function linkBox() {
-    if (!state.admin || !$('photoDivWrap')) return;
+    if (!$('photoDivWrap')) return;
     $('photoDivWrap').insertAdjacentHTML('afterend', `<form class="linkbox form" id="kForm">
       <label class="field"><span>접수 명단 링크</span><input id="kUrl" type="url" inputmode="url" autocomplete="off" placeholder="타그로·아이핑·에어핑 대회 링크"></label>
       <div class="kopts" id="kOpts"><label>여자 환산 <select id="kFem"><option value="0">없음</option><option value="1">+1</option><option value="2">+2</option><option value="3">+3</option></select></label><label class="check"><input type="checkbox" id="kOpen" checked> 선~3부는 참고만</label></div>
@@ -445,7 +446,7 @@
     const tags = (x.types || []).map(t => `<span class="tg tg-${cls[t] || 'team'}">${h(t)}</span>`).join('') +
       (x.entries && x.entries.length ? `<a class="tg tg-check" href="#check-${h(x.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.500V19M10 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM15.500 9l2 2 3.500-4"/></svg>명단 판정 가능</a>` : '');
     return `<li class="sch${week ? ' week' : ''}"><div class="sch-date">${d ? `<span>${d.getMonth() + 1}월</span><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span>` : '<span>미정</span>'}</div>
-      <div class="sch-main">${name}<p class="sch-place">${h([x.region, x.city, x.place].filter(Boolean).filter((v,i,a) => a.indexOf(v) === i).join(' · ') || '장소 미정')}${x.src ? ' · '+h(x.src) : ''}${x.status ? ' · '+h(x.status) : ''}${nights ? ` · ${nights}박 ${nights + 1}일` : ''}</p>${tags ? `<p class="sch-tags">${tags}</p>` : ''}${state.admin && state.data.tours[x.id] ? `<label class="sch-pick"><input type="radio" name="filter-tour" value="${h(x.id)}"> 명단 1차 필터링</label>` : ''}</div>
+      <div class="sch-main">${name}<p class="sch-place">${h([x.region, x.city, x.place].filter(Boolean).filter((v,i,a) => a.indexOf(v) === i).join(' · ') || '장소 미정')}${x.src ? ' · '+h(x.src) : ''}${x.status ? ' · '+h(x.status) : ''}${nights ? ` · ${nights}박 ${nights + 1}일` : ''}</p>${tags ? `<p class="sch-tags">${tags}</p>` : ''}${state.data.tours[x.id] ? `<label class="sch-pick"><input type="radio" name="filter-tour" value="${h(x.id)}"> 명단 1차 필터링</label>` : ''}</div>
       <button type="button" class="sch-fav" data-fav="${h(x.id)}" aria-pressed="${fav}" aria-label="${h(x.title)} 관심 대회 저장">${BOOKMARK}</button></li>`;
   }
   let schedulePeriod = 'upcoming', scheduleLimit = 50;
@@ -497,7 +498,7 @@
       <div class="period-switch" aria-label="대회 기간"><button type="button" data-period="upcoming" aria-pressed="${!past}">예정 대회</button><button type="button" data-period="past" aria-pressed="${past}">지난 대회</button></div>${body}${list.length > scheduleLimit ? '<button type="button" class="btn" data-more-events>대회 더 보기</button>' : ''}
       <p class="sch-foot">${h(liveMessage)}<br>저장 자료 · ${sc.checkedAt ? `${h(sc.checkedAt.slice(5).replace('-', '.'))} 확인` : '확인 날짜 없음'} · 타그로코리아·아이핑·에어핑에서 모아요.${(sc.failed || []).length ? ` 이번에 ${h(sc.failed.join(', '))}는 확인하지 못했어요.` : ''} 정확한 일정은 주최 측 공지를 보세요.</p>`;
   }
-  $('schedule').addEventListener('change', e => { if (e.target.name === 'filter-tour' && state.admin) {
+  $('schedule').addEventListener('change', e => { if (e.target.name === 'filter-tour') {
       const row = e.target.closest('.sch');
       row.append($('tourBox'));
       $('photoTour').value = e.target.value;
