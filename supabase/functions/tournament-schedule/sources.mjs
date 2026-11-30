@@ -8,7 +8,18 @@ const iso = (year,month,day) => [year,month.padStart(2,'0'),day.padStart(2,'0')]
 export async function iping() {
   // The default feed omits club events and independent tournament notices.
   const feeds = await Promise.all(['A', 'B', 'C', 'X'].map(ipingCategory));
-  return [...new Map(feeds.flat().map(row => [row.id, row])).values()];
+  const rows = [...new Map(feeds.flat().map(row => [row.id, row])).values()];
+  for (const row of rows.filter(row => row.e < row.d)) {
+    // The list sometimes elides the end month even for multi-month leagues.
+    row.e = '';
+    const detail = await page(row.url, 'euc-kr').then(clean).catch(() => '');
+    const dates = detail.match(/개최일시\s*(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일[^~]{0,65}~\s*(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+    if (!dates || iso(dates[1], dates[2], dates[3]) !== row.d) continue;
+    const year = dates[4] || String(Number(dates[1]) + Number(Number(dates[5]) < Number(dates[2])));
+    const end = iso(year, dates[5], dates[6]);
+    if (end >= row.d) row.e = end;
+  }
+  return rows;
 }
 async function ipingCategory(category) {
   const rows = new Map();
@@ -19,7 +30,7 @@ async function ipingCategory(category) {
       const links = [...tr.matchAll(/href=["']\/?\?id=(\d+)&pg=(CV[2X]?)&m=3[^"']*["'][^>]*>\s*([\s\S]*?)<\/a>/gi)];
       const link = links.find(m => { const t=clean(m[3]); return t.length > 3 && !/^(접수중|접수마감|접수예정|등록마감|대회종료)$/.test(t); });
       if (!link) continue;
-      const date = clean(tr).match(/(\d{2})\/(\d{1,2})\/(\d{1,2})\([가-힣]\)(?:\s*~\s*(?:(\d{2})\/)?(?:(\d{1,2})\/)?(\d{1,2})\([가-힣]\))?/);
+      const date = clean(tr).match(/(\d{2})\/(\d{1,2})\/(\d{1,2})\([가-힣]\)(?:\s*~\s*(?:(?:(\d{2})\/)?(\d{1,2})\/)?(\d{1,2})\([가-힣]\))?/);
       if (!date) continue;
       const [,y,m,d,ey,em,ed]=date;
       const label=clean(link[3]), region=label.match(/^\[([^\]]+)\]\s*/);
