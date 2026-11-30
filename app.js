@@ -104,7 +104,6 @@
     if (state.booted) return;
     state.booted = true; state.data = pack.data; state.version = pack.version;
     window.__DATA = pack.data;
-    document.querySelector('.court-hero').insertAdjacentHTML('afterend', guideLink);
     startUsage();
     addScheduled(pack.data);
     show('app');
@@ -179,7 +178,6 @@
       <article class="card2"><h2>탁구원정대 사용 방법</h2><p>탁구원정대는 무료 테스트 중입니다.</p>
       <h3>전국 대회 찾기</h3><p><a href="#schedule">대회일정</a>에서 예정 대회와 지난 대회를 볼 수 있어요. 지역을 고르고 대회명을 눌러 요강과 최신 일정을 확인하세요.</p>
       <h3>선수 부수 확인하기</h3><p><a href="#search">검색·판정</a>에서 대회를 선택하고 선수 이름을 입력하세요. 오더지에 여러 선수가 있으면 사진을 찍거나 앨범에서 골라 한 번에 확인할 수 있어요. 판정은 참고용이며 최종 판단은 대회 운영진이 합니다.</p>
-      <h3>다음에 바로 열기</h3><p><a href="#more">더보기</a>에서 홈 화면에 추가하는 방법을 확인하세요.</p>
       <h3>문의와 오류 제보</h3><p><a href="#community-new">커뮤니티에 질문하기</a>에서 문제가 생긴 화면과 상황을 알려 주세요. 게시물은 실명으로 표시되니 연락처나 오더지 사진은 올리지 마세요.</p>
       <h3>테스트 이용 통계</h3><p>입장 코드만 있으면 이용할 수 있어요. 앱이 화면에 열려 있는 동안 임의의 브라우저 식별자로 최근 5분간 이용 기기 수를 집계해요. 같은 브라우저에서 여러 탭을 열어도 한 번으로 세어요.</p></article>`;
   }
@@ -231,7 +229,6 @@
   });
 
   // ---- 더보기 / 관리 ----
-  let installEvt = null;
   async function usageRequest(action, body = {}) {
     const res = await fetch(new URL('usage', CFG.api), {
       method: 'POST', headers: {'Content-Type':'application/json', apikey:CFG.key},
@@ -268,7 +265,6 @@
     } catch { out.textContent = '통계를 불러오지 못했어요. 잠시 후 다시 확인해 주세요.'; }
     finally { delete out.dataset.busy; }
   }
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; const b = $('installBtn'); if (b) b.hidden = false; });
   function setAccess(code, admin) {
     state.code = code; state.admin = admin;
     ls.set('tw-code', code); ls.set('tw-admin', admin ? '1' : '0');
@@ -288,20 +284,12 @@
     finally { button.disabled = false; }
   }
   function more(checkRole = true) {
-    $('more').innerHTML = `<h2>${state.admin ? '관리' : '더보기'}</h2>${guideLink}
+    $('more').innerHTML = `<h2>${state.admin ? '관리' : '더보기'}</h2>
       ${state.admin ? '<section class="card2"><h3>이용 현황</h3><dl class="usage-counts"><div><dt>최근 5분 이용 기기</dt><dd id="activeCount">—</dd></div><div><dt>가입자 수</dt><dd id="memberCount">—</dd></div></dl><p class="sub" id="usageStatus" role="status">집계 중…</p><button class="btn small" type="button" id="usageReload">새로고침</button></section>' : ''}
       ${state.admin ? '' : '<details class="card2"><summary>관리자 로그인</summary><form id="adminLogin" class="form"><p class="sub">최근 이용 기기와 가입자 수를 확인하려면 관리자 코드를 입력하세요.</p><label class="field"><span>관리자 코드</span><input type="password" name="access" required maxlength="128" autocomplete="off"></label><button class="btn primary" type="submit">관리 화면 열기</button><p role="status" class="msg"></p></form></details>'}
-      <section class="card2"><h3>홈 화면에 설치</h3><p class="sub">설치하면 아이콘을 눌러 바로 열 수 있어요.<br>안드로이드(크롬·삼성 인터넷): 메뉴 → "홈 화면에 추가"<br>아이폰(사파리): 공유 버튼 → "홈 화면에 추가"</p><button type="button" class="btn primary" id="installBtn" ${installEvt ? '' : 'hidden'}>앱 설치</button></section>
-      <section class="card2"><h3>접수 명단 검사</h3><p class="sub">타그로코리아·아이핑·에어핑 대회 링크를 넣으면 강원 선수의 신청 부수를 검사해요.</p>
-        <form id="lform" class="form"><label class="field"><span>대회 링크</span><input id="lUrl" inputmode="url" placeholder="https://tagrokorea.co.kr/bbs/board.php?bo_table=gamecup&wr_id=..."></label>
-        <label class="field"><span>여자 환산 (남자·혼성부)</span><select id="lFem"><option value="0">없음</option><option value="1">+1</option><option value="2">+2</option><option value="3" selected>+3</option></select></label>
-        <label class="check"><input type="checkbox" id="lOpen" checked> 선~3부는 오픈부수라 참고만</label>
-        <button class="btn primary big" type="submit">검사하기</button><p class="msg" id="lMsg" role="status"></p></form><div id="lOut"></div></section>
       ${state.admin ? `<section class="card2"><h3>판정 정확도</h3><button type="button" class="btn" id="accBtn">기록 불러오기</button><div id="accOut"></div></section>` : ''}
       <button type="button" class="btn quiet" id="outBtn">이 기기에서 나가기</button>`;
-    $('installBtn').addEventListener('click', async () => { if (installEvt) { installEvt.prompt(); installEvt = null; $('installBtn').hidden = true; } });
     $('outBtn').addEventListener('click', e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 나가요'; return; } logout(); });
-    $('lform').addEventListener('submit', checkList);
     $('adminLogin')?.addEventListener('submit', enterAdmin);
     if (checkRole) {
       const code = state.code;
@@ -318,17 +306,6 @@
     }
   }
 
-  // 접수 명단 검사: 타그로 신청자 표를 읽어 core.js의 같은 판정 규칙을 적용. 결과는 저장하지 않는다
-  async function checkList(e) {
-    e.preventDefault();
-    const url = $('lUrl').value.trim(), msg = $('lMsg'), out = $('lOut');
-    if (!/^https?:\/\//.test(url)) { msg.textContent = '대회 링크를 넣어 주세요.'; return; }
-    msg.textContent = '명단을 가져오고 있어요…'; out.innerHTML = '';
-    let r;
-    try { r = await fetchList(url, t => { msg.textContent = t; }); } catch (err) { msg.textContent = listErr(err); return; }
-    msg.textContent = r.note;
-    out.innerHTML = judgedHtml(judgeEntries(r.list, Number($('lFem').value), $('lOpen').checked), r.title || '대회');
-  }
   // 대회 링크(타그로코리아·아이핑·에어핑) → 신청자 [소속, 이름, 신청부수] 목록
   const PLAYER = /([가-힣]{2,4})[A-Z]?\s*\(\s*(1[01]|[1-9]|0|선수?|[RHS])\s*부?\s*\)/g; // R·H는 숫자가 아닌 부수라 비교하지 않고 "확인"으로 보인다
   const tdText = tr => [...tr.querySelectorAll(':scope > td')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
