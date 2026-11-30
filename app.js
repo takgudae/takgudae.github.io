@@ -440,7 +440,7 @@
   const dateOf = s => new Date(s + 'T00:00:00');
   const favs = () => { try { return new Set(JSON.parse(ls.get('tw-fav') || '[]')); } catch (e) { return new Set(); } };
   const BOOKMARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12a1 1 0 0 1 1 1v16l-7-4.3-7 4.3v-16a1 1 0 0 1 1-1z"/></svg>';
-  let liveRows = [], liveMessage = '', busy = false, lastAttempt = 0;
+  let liveRows = [], liveMessage = '', busy = false, nextRefresh = 0;
   function sched() {
     const byId = new Map((state.data.schedule?.list || []).map(x => [x.id, x]));
     for (const x of liveRows) byId.set(x.id, { ...byId.get(x.id), ...x });
@@ -464,9 +464,9 @@
   function largeOnly(title) { return /라지볼/.test(title || '') && !/일반/.test(title); }
   async function refreshSources() {
     if (busy || document.hidden || !document.body.classList.contains('ready') ||
-        !['search', 'schedule'].includes(state.view) || Date.now() - lastAttempt < 60000) return;
+        !['search', 'schedule'].includes(state.view) || Date.now() < nextRefresh) return;
     busy = true;
-    lastAttempt = Date.now();
+    nextRefresh = Date.now() + 60000;
     try {
       if (!liveRows.length) {
         const snapshot = (await idbGet('nationalSchedule')) ||
@@ -483,6 +483,8 @@
       const data = await res.json();
       if (data.scope !== 'national' || !data.sources?.includes('타그로코리아') || !Array.isArray(data.list)) throw Error('scope');
       const failed = new Set(data.failed);
+      const sourceRefresh = Date.parse(data.checkedAt) + (failed.size ? 300000 : 3600000);
+      if (Number.isFinite(sourceRefresh)) nextRefresh = Math.max(nextRefresh, sourceRefresh);
       liveRows = [...liveRows.filter(x => failed.has(x.src)), ...data.list];
       if (!failed.size) await idbSet('nationalSchedule', data);
       syncTournamentChoices();
