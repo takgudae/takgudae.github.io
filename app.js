@@ -739,13 +739,31 @@
     }
     return [...archived.values()].sort((a, b) => b.d.localeCompare(a.d));
   }
+  // 저장해 둔 지역이 지금 목록에 없는 옛 값(동네 이름 등)이면 전국으로 본다
+  function regionPick() {
+    const v = ls.get('tw-region');
+    return TW_AREA.PROVINCES.includes(v) || TW_AREA.GANGWON.includes(v) || v === TW_AREA.UNKNOWN ? v : '';
+  }
+  // 대회가 있는 지역만, 몇 개인지와 함께 보여 준다. 여러 지역 대회는 각 지역에 모두 센다.
+  function regionOptions(events, region) {
+    const count = new Map();
+    for (const x of events) {
+      const a = TW_AREA.areaOf(x);
+      for (const k of a.prov.length ? [...a.prov, ...a.city] : [TW_AREA.UNKNOWN]) count.set(k, (count.get(k) || 0) + 1);
+    }
+    const opt = v => `<option value="${h(v)}"${v === region ? ' selected' : ''}>${h(v)} (${count.get(v) || 0})</option>`;
+    const some = keys => keys.filter(k => count.get(k) || k === region);
+    const group = (label, keys) => keys.length ? `<optgroup label="${label}">${keys.map(opt).join('')}</optgroup>` : '';
+    return `<option value="">전국 전체 (${events.length})</option>` + group('시·도', some(TW_AREA.PROVINCES)) + group('강원 시·군', some(TW_AREA.GANGWON)) + some([TW_AREA.UNKNOWN]).map(opt).join('');
+  }
   function schedule() {
     const now = dateOf(tournamentDay());
-    const today = ymd(now), region = ls.get('tw-region'), mine = favs();
+    const today = ymd(now), region = regionPick(), mine = favs();
     const upcoming = sched().filter(x => !x.d || (x.e || x.d) >= today).sort((a, b) => (a.d || '9999').localeCompare(b.d || '9999'));
     const past = schedulePeriod === 'past';
     const source = past ? pastSchedule(today) : upcoming;
-    const list = uniqueEvents(source).filter(x => !region || x.city === region || x.region === region);
+    const events = uniqueEvents(source);
+    const list = events.filter(x => TW_AREA.matches(x, region));
     const groups = new Map(); for (const x of list) { const g = past ? `${x.d.slice(0, 4)}년 ${Number(x.d.slice(5, 7))}월` : groupName(x, now); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); }
     let remaining = scheduleLimit;
     const body = list.length ? [...groups].map(([g, xs]) => { const visible = xs.slice(0, remaining); remaining -= visible.length; if (!visible.length) return ''; return `<h3 class="sch-group">${h(g)}<span>${xs.length}개 대회</span></h3><ul class="sch-list">${visible.map(x => row(x, g === '이번 주', (x.aliases || [x.id]).some(id => mine.has(id)))).join('')}</ul>`; }).join('')
@@ -753,7 +771,7 @@
           ${!past ? '<p>확인된 새 대회가 있으면 이곳에 표시해요.</p><button type="button" class="period-action" data-period="past">지난 대회 보기 →</button>' : ''}
           ${region ? '<button type="button" class="btn" data-region-all>전체 지역 보기</button>' : ''}</div>`;
     const sc = state.data.schedule || {};
-    $('schedule').innerHTML = `<div class="sch-head"><h2>대회일정</h2><label class="sch-region"><span class="sr">지역 고르기</span><select id="schRegion"><option value="">전국 전체</option>${[...new Set([...CITIES, ...source.map(x => x.region).filter(Boolean), ...(region ? [region] : [])])].sort((a,b)=>a.localeCompare(b,'ko')).map(c => `<option${c === region ? ' selected' : ''}>${h(c)}</option>`).join('')}</select></label></div>
+    $('schedule').innerHTML = `<div class="sch-head"><h2>대회일정</h2><label class="sch-region"><span class="sr">지역 고르기</span><select id="schRegion">${regionOptions(events, region)}</select></label></div>
       <div class="period-switch" aria-label="대회 기간"><button type="button" data-period="upcoming" aria-pressed="${!past}">예정 대회</button><button type="button" data-period="past" aria-pressed="${past}">지난 대회</button></div>${body}${list.length > scheduleLimit ? '<button type="button" class="btn" data-more-events>대회 더 보기</button>' : ''}
       <p class="sch-foot">${h(liveMessage)}<br>저장 자료 · ${sc.checkedAt ? `${h(sc.checkedAt.slice(5).replace('-', '.'))} 확인` : '확인 날짜 없음'} · 아이핑·에어핑·타그로코리아 원본 기준.${(sc.failed || []).length ? ` 이번에 ${h(sc.failed.join(', '))}는 확인하지 못했어요.` : ''} 추가 일정은 대회명을 눌러 원문을 확인하세요.</p>`;
   }
