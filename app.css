@@ -292,3 +292,5 @@ body.member #tourBox,body.member #kakao{display:none}
 
 .player-more { margin: 0 0 1rem; }
 .player-more > summary { cursor: pointer; padding: 12px 14px; font-weight: 600; }
+
+.perf-nums > :only-child { grid-column: 1 / -1; }

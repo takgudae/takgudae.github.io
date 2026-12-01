@@ -25,5 +25,7 @@ function searchPlayerGroups(people, tours, query, render, limit) {
 function finalsRate(p) {
   const st=p.st;
   if (!st?.games) return '';
-  return `<div class="perf"><div class="perf-nums"><div><span>최근 2년 본선 승률</span><b>${Math.round(100*st.wins/st.games)}%</b><small>${st.wins}승 ${st.games-st.wins}패 · 에어핑 단식·복식</small></div></div></div>`;
+  const labels = {airping:'에어핑', tagro:'타그로코리아', iping:'아이핑', ttplay:'뉴티티플레이', superstar:'슈퍼스타탁구', mytt:'마이티티'};
+  const sources = (st.sources || ['airping']).map(key => labels[key]).filter(Boolean);
+  return `<div class="perf"><div class="perf-nums"><div><span>최근 2년 본선 승률</span><b>${Math.round(100*st.wins/st.games)}%</b><small>${st.wins}승 ${st.games-st.wins}패 · 단식·복식</small><small>${sources.join(' · ')}</small></div></div></div>`;
 }
