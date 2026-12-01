@@ -19,7 +19,7 @@
     if (!r.ok) { const e = new Error(j.message || j.error || String(r.status)); e.code = j.error || 'http_' + r.status; e.status = r.status; throw e; }
     return j;
   }
-  const errText = e => ({ network: '인터넷 연결을 확인해 주세요.', wrong_code: '코드가 맞지 않아요.', too_many: '코드를 여러 번 틀려서 잠시 막혔어요. 10분 뒤 다시 해 주세요.', admin_only: '관리자만 할 수 있어요.', empty: '빈칸을 채워 주세요.', not_found: '없는 글이에요.', join_required: '가입을 마쳐 주세요.', login_required: '가입이 필요해요.', staff_only: '승인된 운영진만 할 수 있어요.', blocked: '이용이 제한된 계정이에요.', agree_required: '개인정보 동의가 필요해요.', session_expired: '다시 로그인해 주세요.', otp_expired: '인증번호가 맞지 않거나 시간이 지났어요.', over_sms_send_rate_limit: '문자를 너무 자주 요청했어요. 잠시 뒤 다시 해 주세요.', sms_send_failed: '문자를 보내지 못했어요. 잠시 뒤 다시 해 주세요.', secret: '비밀글이에요.', wrong_pw: '비밀번호가 맞지 않아요.', pw_locked: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 나중에 다시 해 주세요.', bad_pw: '글 비밀번호는 숫자 4자리예요.', reserved_name: '그 별명은 쓸 수 없어요.', slow_down: '짧은 시간에 너무 많이 올렸어요. 잠시 뒤 다시 해 주세요.' }[e.code] || '잠시 뒤 다시 해 주세요. (' + (e.code || e.message) + ')');
+  const errText = e => ({ network: '인터넷 연결을 확인해 주세요.', wrong_code: '코드가 맞지 않아요.', download: '선수 자료를 받지 못했어요. 다시 해 보기를 눌러 주세요.', too_many: '코드를 여러 번 틀려서 잠시 막혔어요. 10분 뒤 다시 해 주세요.', admin_only: '관리자만 할 수 있어요.', empty: '빈칸을 채워 주세요.', not_found: '없는 글이에요.', join_required: '가입을 마쳐 주세요.', login_required: '가입이 필요해요.', staff_only: '승인된 운영진만 할 수 있어요.', blocked: '이용이 제한된 계정이에요.', agree_required: '개인정보 동의가 필요해요.', session_expired: '다시 로그인해 주세요.', otp_expired: '인증번호가 맞지 않거나 시간이 지났어요.', over_sms_send_rate_limit: '문자를 너무 자주 요청했어요. 잠시 뒤 다시 해 주세요.', sms_send_failed: '문자를 보내지 못했어요. 잠시 뒤 다시 해 주세요.', secret: '비밀글이에요.', wrong_pw: '비밀번호가 맞지 않아요.', pw_locked: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 나중에 다시 해 주세요.', bad_pw: '글 비밀번호는 숫자 4자리예요.', reserved_name: '그 별명은 쓸 수 없어요.', slow_down: '짧은 시간에 너무 많이 올렸어요. 잠시 뒤 다시 해 주세요.' }[e.code] || '잠시 뒤 다시 해 주세요. (' + (e.code || e.message) + ')');
 
   // ---- 기기 저장소 (IndexedDB): 체육관에서 인터넷이 약해도 검색되게 데이터를 저장 ----
   const idb = () => new Promise((res, rej) => { const q = indexedDB.open('takgu', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
@@ -47,11 +47,30 @@
     finally { $('gateBtn').disabled = false; }
   });
 
-  async function fetchData() {
-    const r = await api('data');
-    const res = await fetch(r.url); if (!res.ok) throw Object.assign(new Error('download'), { code: 'download' });
-    const text = await res.text();
-    return { version: r.version, data: JSON.parse(text) };
+  // 선수 자료를 받다가 중간에 멈추는 일이 있어, 8초 동안 새 조각이 안 오면 끊는다 (아주 느려도 60초까지)
+  async function download(url) {
+    const stop = new AbortController(), limit = setTimeout(() => stop.abort(), 60000);
+    let timer;
+    const wait = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), 8000); };
+    try {
+      wait();
+      const res = await fetch(url, { signal: stop.signal });
+      if (!res.ok) throw new Error('status');
+      if (!res.body) return await res.text();
+      const reader = res.body.getReader(), parts = [];
+      for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); wait(); }
+      return await new Blob(parts).text();
+    } finally { clearTimeout(timer); clearTimeout(limit); }
+  }
+  async function fetchData(first) {
+    for (let i = 1; ; i++) {
+      const r = (i === 1 && first) || await api('data'); // 다시 받을 때는 새 주소를 받는다
+      try { return { version: r.version, data: JSON.parse(await download(r.url)) }; }
+      catch (e) {
+        if (i >= 5) throw Object.assign(new Error('download'), { code: 'download' });
+        $('loadMsg').textContent = `연결이 느려 다시 받고 있어요 (${i + 1}번째)`;
+      }
+    }
   }
   async function start() {
     let cached = await idbGet('data');
@@ -71,8 +90,7 @@
     try {
       const r = await api('data');
       if (r.version === version) return;
-      const res = await fetch(r.url); if (!res.ok) return;
-      await idbSet('data', { version: r.version, data: JSON.parse(await res.text()) });
+      await idbSet('data', await fetchData(r));
       banner('새 선수 데이터를 받았어요.', '지금 적용', () => location.reload());
     } catch (e) {
       if (e.code === 'wrong_code' && state.code) return logout('운영 코드가 바뀌었어요. 더보기에서 다시 로그인해 주세요.');
