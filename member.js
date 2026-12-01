@@ -12,16 +12,14 @@ const curRule = () => null;
 const dv = d => (d === 0 ? '선수' : d === null || d === undefined ? '–' : d + '부');
 
 function perfBlock(p) {
-  const s = p.st;
   if (DATA.rates === false && p.hasStats) return window.TW_CONFIG.auth === 'phone'
-    ? '<div class="perf lock"><p>승률(예선 통과·입상)은 가입하면 볼 수 있어요.</p><button type="button" class="btn primary big" data-join>가입하고 승률 보기</button></div>'
-    : '<div class="perf lock"><p>승률(예선 통과·입상)은 가입 후 볼 수 있게 준비하고 있어요.</p></div>';
-  if (!s) return '<div class="perf"><p>최근 2년 성적 기록이 없어요.</p></div>';
-  const box = (label, k) => `<div><span>${label}</span><b>${s.n >= 5 ? Math.round(k / s.n * 100) + '%' : k + '번'}</b><small>${s.n}번 중 ${k}번</small></div>`;
-  return s.n ? `<div class="perf"><div class="perf-nums">${box('예선 통과', s.pass)}${box('입상', s.win)}</div></div>` : '';
+    ? '<div class="perf lock"><p>본선 승률은 가입하면 볼 수 있어요.</p><button type="button" class="btn primary big" data-join>가입하고 승률 보기</button></div>'
+    : '<div class="perf lock"><p>본선 승률은 가입 후 볼 수 있게 준비하고 있어요.</p></div>';
+  return finalsRate(p);
 }
+const historyRows = p => p.t.filter(r => !/^예선/.test(r[2]));
 function historyList(p) {
-  return '<ul class="tlm">' + p.t.map(([id, div, result, prize, event]) => {
+  return '<ul class="tlm">' + historyRows(p).map(([id, div, result, prize, event]) => {
     const t = DATA.tours[id] || {};
     return `<li><div class="d1"><span class="dv">${esc(dv(div))}</span><span class="${prize ? 'rk' : 'mx'}">${esc(result)}</span><span class="dt num">${esc((t.d || '').slice(2).replace(/-/g, '.'))}</span></div><div class="d2">${t.u ? `<a href="${esc(t.u)}" target="_blank" rel="noopener">${esc(t.t)}</a>` : esc(t.t)}</div>${event ? `<div class="d3"><span class="mx">${esc(event)}</span></div>` : ''}</li>`;
   }).join('') + '</ul>';
@@ -31,17 +29,14 @@ function memberCard(p) {
   return `<div class="card"><div class="who"><b>${esc(p.n)}</b><span class="orgs">${esc(p.o.join(' · ') || '소속 기록 없음')}</span></div>
     ${p.div !== null ? `<div class="kvs"><span class="kv"><small>최근 지역부수</small><b>${esc(dv(p.div))}</b></span></div>` : ''}
     ${perfBlock(p)}
-    <label class="toggle hist"><input type="checkbox" data-mhist="${i}"><span>대회 기록 보기 (${p.t.length}건)</span></label>
+    <label class="toggle hist"><input type="checkbox" data-mhist="${i}"><span>대회 기록 보기 (${historyRows(p).length}건)</span></label>
     <div class="histbox" id="m${i}" hidden></div>
     <button type="button" class="btn quiet hide-btn" data-hide="${i}">본인 성적 숨기기 요청</button></div>`;
 }
 function runSearch() {
   const q = document.getElementById('q').value.replace(/\s+/g, ''), out = document.getElementById('searchOut');
   if (q.length < 2) { out.innerHTML = q ? '<p class="empty">이름을 두 글자 이상 적어 주세요.</p>' : ''; return; }
-  const found = DATA.people.filter(p => p.n.includes(q)).sort((a, b) => (b.n === q) - (a.n === q) || b.t.length - a.t.length);
-  out.innerHTML = found.length
-    ? found.slice(0, 12).map(memberCard).join('')
-    : '<p class="empty">공개 대회 기록에서 찾지 못했어요.</p>';
+  out.innerHTML = searchPlayerGroups(DATA.people, DATA.tours, q, memberCard, 12).html || '<p class="empty">공개 대회 기록에서 찾지 못했어요.</p>';
 }
 (() => {
   document.getElementById('photoBox')?.remove();
@@ -54,7 +49,7 @@ function runSearch() {
     const i = e.target?.dataset?.mhist; if (i === undefined) return;
     const box = document.getElementById('m' + i), p = DATA.people[Number(i)];
     box.hidden = !e.target.checked;
-    e.target.nextElementSibling.textContent = e.target.checked ? '대회 기록 닫기' : `대회 기록 보기 (${p.t.length}건)`;
+    e.target.nextElementSibling.textContent = e.target.checked ? '대회 기록 닫기' : `대회 기록 보기 (${historyRows(p).length}건)`;
     if (e.target.checked && !box.innerHTML) box.innerHTML = historyList(p);
   });
   document.addEventListener('click', e => {

@@ -19,15 +19,6 @@ function rows(p, withEntries){
     return `<li><div class="d1"><span class="dv">${esc(dv(r[1]))}</span>${res}<span class="dt num">${esc((t.d||'').slice(2).replace(/-/g,'.'))}</span></div><div class="d2">${t.u?`<a href="${esc(t.u)}" target="_blank" rel="noopener">${esc(t.t)}</a>`:esc(t.t)}</div><div class="d3"><span class="lv ${trk(t)==='open'?'open':''}">${TRK[trk(t)]}</span> <span class="mx">${esc(LV[t.l]||'')}${r[6]?' · 혼복':''}${r[4]?' · '+esc(r[4]):''}${r[5]?' · '+esc(r[5]):''}</span></div></li>`; }).join('') + '</ul>';
 }
 const kv = (label, val, cls = '') => `<span class="kv ${cls}"><small>${esc(label)}</small><b>${esc(val)}</b></span>`;
-// 표시 종류를 쉬운 말로. 단정하지 않고 확인해 달라고 적는다.
-// 최근 2년 성적 비율. 기록이 5번보다 적으면 %를 숨긴다.
-function perfBlock(p){
-  if (!DATA.statInfo) return '';
-  const s = p.st;
-  if (!s) return '<div class="perf"><p>소속이 같은 최근 2년 성적 기록이 없어요.</p></div>';
-  const box = (label, k) => `<div><span>${label}</span><b>${s.n >= 5 ? Math.round(k / s.n * 100) + '%' : k + '번'}</b><small>${s.n}번 중 ${k}번</small></div>`;
-  return s.n ? `<div class="perf"><div class="perf-nums">${box('예선 통과', s.pass)}${box('입상', s.win)}</div></div>` : '';
-}
 // ---- 동명이인 확인: 같은 이름 카드끼리 "같은 사람 / 다른 사람"을 표시해 두면 다음 분석부터 반영돼요 ----
 const SIB = new Map(); DATA.people.forEach(p => { if (p.d) { if (!SIB.has(p.n)) SIB.set(p.n, []); SIB.get(p.n).push(p); } });
 const LET = new Map(); SIB.forEach(xs => { xs.sort((a, b) => (b.ps ? b.ps.n : 0) - (a.ps ? a.ps.n : 0) || (a.k < b.k ? -1 : 1)); xs.forEach((p, i) => LET.set(p.k, i < 26 ? String.fromCharCode(65 + i) : String(i + 1))); });
@@ -76,9 +67,9 @@ function card(p){
   const reg = p.ra ? kv('협회', `같은 이름 ${p.ra}명`) : p.r ? kv('협회 ' + p.r[0], dv(p.r[1]), 'reg') : kv('협회', '미등록');
   const extra = p.r && !p.ra ? [p.r[3] ? '전국 ' + p.r[3] : '', p.r[4] && p.r[4] !== '일반' ? '선수출신 ' + p.r[4] : ''] : [];
   const sub = [p.o.slice(0, 2).join(' · '), p.g === 'F' ? '여' : p.g === 'M' ? '남' : '', p.d ? sameHint(p) : '', ...extra].filter(Boolean).join(' · ');
-  return `<div class="card"><div class="who"><b>${esc(p.n)}${p.d?`<span class="let">${esc(LET.get(p.k)||'')}</span>`:''}</b><span class="orgs">${esc(sub)}</span>${p.h?'<span class="homonym">다른 사람 기록이 섞였을 수 있어요</span>':''}</div>
+  return `<div class="card"><div class="who"><b>${esc(p.n)}</b><span class="orgs">${esc(sub)}</span>${p.h?'<span class="homonym">다른 사람 기록이 섞였을 수 있어요</span>':''}</div>
   ${fitBlock(p)}<div class="kvs">${reg}${p.st ? '' : kv('입상' + (ps.wins ? ' · 우승 ' + ps.wins : ''), ps.n ? ps.n + '회' : '없음', ps.n ? 'prize' : '')}${ps.local && ps.local.last ? kv('최근 지역부수', ps.local.last + '부') : ''}</div>
-  ${perfBlock(p)}
+  ${finalsRate(p)}
   <label class="toggle hist"><input type="checkbox" data-hist="${id}" data-n="${ps.n}"><span>대회 기록 보기 (${ps.n}건)</span></label>
   <div class="histbox" id="${id}" data-i="${DATA.people.indexOf(p)}" hidden></div></div>`;
 }
@@ -104,9 +95,9 @@ function runSearch(){
   document.dispatchEvent(new Event('tour-search'));
   const q=document.getElementById('q').value.replace(/\s+/g,''); const out=document.getElementById('searchOut');
   if(q.length<2){out.innerHTML='';return;}
-  const xs=DATA.people.filter(p=>p.n.includes(q)).sort((a,b)=>(b.n===q)-(a.n===q)||(a.n===b.n?(LET.get(a.k)||'').localeCompare(LET.get(b.k)||''):0)||(b.ps?.n||0)-(a.ps?.n||0)).slice(0,10);
-  const ys=(DATA.regOnly||[]).filter(x=>x.n.includes(q)).slice(0,Math.max(0,10-xs.length));
-  out.innerHTML = (xs.map(card).join('') + ys.map(regOnlyCard).join('')) || '<p class="empty">대회 기록과 협회 명단 모두에 없는 이름이에요.</p>';
+  const result=searchPlayerGroups(DATA.people, DATA.tours, q, card, 10);
+  const ys=(DATA.regOnly||[]).filter(x=>x.n.includes(q)).slice(0,10-result.count);
+  out.innerHTML = (result.html + ys.map(regOnlyCard).join('')) || '<p class="empty">대회 기록과 협회 명단 모두에 없는 이름이에요.</p>';
 }
 document.getElementById('q').addEventListener('input', runSearch);
 // ---- 오더지 사진: 찍으면 바로 Claude가 이름·부수를 읽고 → 지역부수 기준으로 판정. 사진은 어디에도 저장하지 않아요 ----

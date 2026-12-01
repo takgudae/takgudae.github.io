@@ -249,7 +249,7 @@
     box().innerHTML = `<div class="chead"><a class="btn" href="#community">커뮤니티 목록</a></div>
       <article class="card2"><h2>탁구원정대 사용 방법</h2><p>탁구원정대는 무료 테스트 중입니다.</p>
       <h3>전국 대회 찾기</h3><p><a href="#schedule">대회일정</a>에서 예정 대회와 지난 대회를 볼 수 있어요. 지역을 고르고 대회명을 눌러 요강과 최신 일정을 확인하세요.</p>
-      ${state.member ? '<h3>선수 찾기</h3><p><a href="#search">검색</a>에서 선수 이름을 두 글자 이상 적어 주세요. 같은 이름이 있으니 소속을 확인하세요. 글자가 작으면 <b>큰 글씨</b>를 누르세요. 승률(예선 통과·입상)은 휴대폰 인증으로 가입한 뒤에 볼 수 있어요. 부수 판정은 운영진만 <a href="#more">더보기</a>에서 로그인해 써요.</p>' : '<h3>선수 부수 확인하기</h3><p><a href="#more">더보기</a>에서 대회를 고른 뒤 <a href="#search">검색·판정</a>에서 선수 이름을 입력하세요. 글자가 작으면 사진 위의 <b>큰 글씨</b>를 누르세요. 오더지에 여러 선수가 있으면 사진을 찍거나 앨범에서 골라 한 번에 확인할 수 있어요. 판정은 참고용이며 최종 판단은 대회 운영진이 합니다.</p>'}
+      ${state.member ? '<h3>선수 찾기</h3><p><a href="#search">검색</a>에서 선수 이름을 두 글자 이상 적어 주세요. 같은 이름이 있으니 소속을 확인하세요. 글자가 작으면 <b>큰 글씨</b>를 누르세요. 본선 승률은 휴대폰 인증으로 가입한 뒤에 볼 수 있어요. 부수 판정은 운영진만 <a href="#more">더보기</a>에서 로그인해 써요.</p>' : '<h3>선수 부수 확인하기</h3><p><a href="#more">더보기</a>에서 대회를 고른 뒤 <a href="#search">검색·판정</a>에서 선수 이름을 입력하세요. 글자가 작으면 사진 위의 <b>큰 글씨</b>를 누르세요. 오더지에 여러 선수가 있으면 사진을 찍거나 앨범에서 골라 한 번에 확인할 수 있어요. 판정은 참고용이며 최종 판단은 대회 운영진이 합니다.</p>'}
       <h3>문의와 오류 제보</h3><p><a href="#community-new">커뮤니티에 질문하기</a>에서 문제가 생긴 화면과 상황을 알려 주세요. 커뮤니티는 별명으로 쓰고, <b>비밀글</b>은 글쓴이와 운영자만 봐요. 연락처나 오더지 사진은 올리지 마세요.${state.member ? ' 본인 성적을 숨기고 싶으면 선수 카드의 <b>본인 성적 숨기기 요청</b>을 눌러 주세요.' : ''}</p>
       ${state.member ? '' : '<h3>테스트 이용 통계</h3><p>운영 코드로 들어온 기기는 앱이 화면에 열려 있는 동안 임의의 브라우저 식별자로 최근 5분간 이용 기기 수를 집계해요. 같은 브라우저에서 여러 탭을 열어도 한 번으로 세어요.</p>'}</article>`;
   }
@@ -930,7 +930,7 @@
   let gateStep = null;
   function buildGate() {
     const gate = $('gate'), codeForm = $('gateForm');
-    gate.querySelector('p').textContent = '휴대폰 번호로 가입하면 선수별 승률(예선 통과·입상)을 볼 수 있어요. 비밀번호는 필요 없어요.';
+    gate.querySelector('p').textContent = '휴대폰 번호로 가입하면 선수별 본선 승률을 볼 수 있어요. 비밀번호는 필요 없어요.';
     codeForm.hidden = true;
     codeForm.insertAdjacentHTML('beforebegin', `
       <form id="phoneForm" class="gate-step"><input id="phoneIn" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="13" placeholder="010-0000-0000" aria-label="휴대폰 번호"><button class="btn primary big" type="submit">인증번호 받기</button></form>
@@ -991,7 +991,7 @@
   }
   function joinCard() {
     if (state.token && ls.get('tw-nick-account')) return accountCard();
-    return `<section class="card2"><h3>승률 보기</h3>${PHONE_MODE ? '<p class="sub">휴대폰 번호로 가입하면 선수별 예선 통과·입상 승률을 볼 수 있어요.</p><button type="button" class="btn primary big" data-join>가입하고 승률 보기</button>' : '<p class="sub">가입하면 승률을 볼 수 있게 준비하고 있어요.</p>'}</section>`;
+    return `<section class="card2"><h3>승률 보기</h3>${PHONE_MODE ? '<p class="sub">휴대폰 번호로 가입하면 선수별 본선 승률을 볼 수 있어요.</p><button type="button" class="btn primary big" data-join>가입하고 승률 보기</button>' : '<p class="sub">가입하면 승률을 볼 수 있게 준비하고 있어요.</p>'}</section>`;
   }
   function memberMore() {
     $('more').innerHTML = `<h2>더보기</h2>${joinCard()}

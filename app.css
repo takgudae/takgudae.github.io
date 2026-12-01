@@ -289,3 +289,6 @@ ul.disputes .row{display:flex;gap:8px;flex-wrap:wrap}ul.disputes .row .btn{min-h
 body.member #tourBox,body.member #kakao{display:none}
 .perf.lock{display:grid;gap:8px}.perf.lock p{margin:0}
 #gateClose{margin:10px auto 0}
+
+.player-more { margin: 0 0 1rem; }
+.player-more > summary { cursor: pointer; padding: 12px 14px; font-weight: 600; }

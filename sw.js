@@ -1,5 +1,5 @@
-const CACHE = 'tw-open-v3';
-const SHELL = ["./","index.html","core.js","core.css","app.css","court.jpg","app.js","member.js","eventinfo.js","region.js","config.js","chicks.js","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"];
+const CACHE = 'tw-finals-v1';
+const SHELL = ["./","index.html","player-search.js","core.js","core.css","app.css","court.jpg","app.js","member.js","eventinfo.js","region.js","config.js","chicks.js","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(path => new Request(path, {cache:'reload'})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
