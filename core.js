@@ -20,30 +20,13 @@ function rows(p, withEntries){
 }
 const kv = (label, val, cls = '') => `<span class="kv ${cls}"><small>${esc(label)}</small><b>${esc(val)}</b></span>`;
 // 표시 종류를 쉬운 말로. 단정하지 않고 확인해 달라고 적는다.
-const EASY = {
-  promoteWin: '우승하면 부수를 올려야 하는 대회 기준과 달리, <b>같거나 약한 부수</b>로 나온 기록이 있어요.',
-  regBelowPrize: '협회에 등록한 부수보다 <b>강한 부수</b>에서 입상한 기록이 있어요.',
-  prizeCap: '요강의 <b>입상 횟수 기준</b>을 넘긴 뒤에도 같은 부수로 나온 기록이 있어요.',
-  assocBelow: '지금 협회에 등록한 부수보다 <b>약한 부수</b>로 출전한 기록이 있어요. 당시 등록 부수는 알 수 없어요.',
-  belowOpen: '최근 전국오픈 입상 부수보다 <b>약한 부수</b>로 도·시군 대회에 나온 기록이 있어요.',
-  noPromote: '개인전 우승 뒤에 <b>같거나 약한 부수</b>로 다시 나온 기록이 있어요.',
-  drop: '예전보다 <b>3부 이상 약한 부수</b>로 나온 기록이 있어요.',
-  regress: '2년 안에 <b>2부 이상 약한 부수</b>로 나온 기록이 있어요.',
-  provCity: '도 대회보다 시군 대회에 <b>2부 이상 약한 부수</b>로 나온 기록이 있어요.',
-  repeat: '같은 부수로 <b>1년 안에 3번 이상</b> 입상한 기록이 있어요.'
-};
-function flagBlock(p){
-  if (!p.f.length) return '';
-  const lines = [...new Set(p.f.map(f => EASY[f[0]] || '대회 기록과 부수 정보가 달라 보이는 부분이 있어요.'))];
-  return `<section class="check-note"><h4>지난 기록 확인 필요</h4>${lines.map(t => `<p>${t}</p>`).join('')}<p class="hint">자동으로 찾은 표시라 틀릴 수 있어요.</p><details><summary>어떤 기록인지 보기</summary><ul class="flags">${p.f.map(f => `<li>${esc(f[1])}</li>`).join('')}</ul></details><button type="button" class="wrong-btn" data-wrong="${DATA.people.indexOf(p)}">사실과 달라요</button></section>`;
-}
 // 최근 2년 성적 비율. 기록이 5번보다 적으면 %를 숨긴다.
 function perfBlock(p){
-  const info = DATA.statInfo; if (!info) return '';
+  if (!DATA.statInfo) return '';
   const s = p.st;
   if (!s) return '<div class="perf"><p>소속이 같은 최근 2년 성적 기록이 없어요.</p></div>';
   const box = (label, k) => `<div><span>${label}</span><b>${s.n >= 5 ? Math.round(k / s.n * 100) + '%' : k + '번'}</b><small>${s.n}번 중 ${k}번</small></div>`;
-  return `<div class="perf">${s.n ? `<div class="perf-nums">${box('예선 통과', s.pass)}${box('입상', s.win)}</div>` : ''}<p>최근 2년${s.n ? ' 개인·복식' : ''}, 소속이 같은 에어핑 기록${info.at ? ` (${esc(info.at.slice(5).replace('-', '.'))} 수집)` : ''}${s.n && s.n < 5 ? '<br>기록이 적어 %는 숨겼어요' : ''}${s.tn ? `<br>단체전은 따로: ${s.tn}번 중 입상 ${s.twin}번` : ''}</p></div>`;
+  return s.n ? `<div class="perf"><div class="perf-nums">${box('예선 통과', s.pass)}${box('입상', s.win)}</div></div>` : '';
 }
 // ---- 동명이인 확인: 같은 이름 카드끼리 "같은 사람 / 다른 사람"을 표시해 두면 다음 분석부터 반영돼요 ----
 const SIB = new Map(); DATA.people.forEach(p => { if (p.d) { if (!SIB.has(p.n)) SIB.set(p.n, []); SIB.get(p.n).push(p); } });
@@ -96,7 +79,6 @@ function card(p){
   return `<div class="card"><div class="who"><b>${esc(p.n)}${p.d?`<span class="let">${esc(LET.get(p.k)||'')}</span>`:''}</b><span class="orgs">${esc(sub)}</span>${p.h?'<span class="homonym">다른 사람 기록이 섞였을 수 있어요</span>':''}</div>
   ${fitBlock(p)}<div class="kvs">${reg}${p.st ? '' : kv('입상' + (ps.wins ? ' · 우승 ' + ps.wins : ''), ps.n ? ps.n + '회' : '없음', ps.n ? 'prize' : '')}${ps.local && ps.local.last ? kv('최근 지역부수', ps.local.last + '부') : ''}</div>
   ${perfBlock(p)}
-  ${flagBlock(p)}
   <label class="toggle hist"><input type="checkbox" data-hist="${id}" data-n="${ps.n}"><span>대회 기록 보기 (${ps.n}건)</span></label>
   <div class="histbox" id="${id}" data-i="${DATA.people.indexOf(p)}" hidden></div></div>`;
 }
@@ -124,9 +106,7 @@ function runSearch(){
   if(q.length<2){out.innerHTML='';return;}
   const xs=DATA.people.filter(p=>p.n.includes(q)).sort((a,b)=>(b.n===q)-(a.n===q)||(a.n===b.n?(LET.get(a.k)||'').localeCompare(LET.get(b.k)||''):0)||(b.ps?.n||0)-(a.ps?.n||0)).slice(0,10);
   const ys=(DATA.regOnly||[]).filter(x=>x.n.includes(q)).slice(0,Math.max(0,10-xs.length));
-  const gs=[...new Set(xs.filter(p=>p.d).map(p=>p.n))];
-  const note = gs.map(n => `<p class="samenote"><b>${esc(n)}</b> 같은 이름이 ${(SIB.get(n) || []).length}명이에요. 소속·부수·활동 시기로 나눠 A, B…로 붙였어요.</p>`).join('');
-  out.innerHTML = (note + xs.map(card).join('') + ys.map(regOnlyCard).join('')) || '<p class="empty">대회 기록과 협회 명단 모두에 없는 이름이에요.</p>';
+  out.innerHTML = (xs.map(card).join('') + ys.map(regOnlyCard).join('')) || '<p class="empty">대회 기록과 협회 명단 모두에 없는 이름이에요.</p>';
 }
 document.getElementById('q').addEventListener('input', runSearch);
 // ---- 오더지 사진: 찍으면 바로 Claude가 이름·부수를 읽고 → 지역부수 기준으로 판정. 사진은 어디에도 저장하지 않아요 ----

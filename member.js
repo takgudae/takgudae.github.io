@@ -12,13 +12,13 @@ const curRule = () => null;
 const dv = d => (d === 0 ? '선수' : d === null || d === undefined ? '–' : d + '부');
 
 function perfBlock(p) {
-  const s = p.st, info = DATA.statInfo || {};
+  const s = p.st;
   if (DATA.rates === false && p.hasStats) return window.TW_CONFIG.auth === 'phone'
     ? '<div class="perf lock"><p>승률(예선 통과·입상)은 가입하면 볼 수 있어요.</p><button type="button" class="btn primary big" data-join>가입하고 승률 보기</button></div>'
     : '<div class="perf lock"><p>승률(예선 통과·입상)은 가입 후 볼 수 있게 준비하고 있어요.</p></div>';
   if (!s) return '<div class="perf"><p>최근 2년 성적 기록이 없어요.</p></div>';
   const box = (label, k) => `<div><span>${label}</span><b>${s.n >= 5 ? Math.round(k / s.n * 100) + '%' : k + '번'}</b><small>${s.n}번 중 ${k}번</small></div>`;
-  return `<div class="perf">${s.n ? `<div class="perf-nums">${box('예선 통과', s.pass)}${box('입상', s.win)}</div>` : ''}<p>최근 2년${s.n ? ' 개인·복식' : ''}, 에어핑 기록만 계산${info.at ? ` (${esc(info.at.slice(5).replace('-', '.'))} 수집)` : ''}. 다른 대회 사이트의 입상은 아래 대회 기록에만 있어요${s.n && s.n < 5 ? '<br>기록이 적어 %는 숨겼어요' : ''}${s.tn ? `<br>단체전은 따로: ${s.tn}번 중 입상 ${s.twin}번` : ''}</p></div>`;
+  return s.n ? `<div class="perf"><div class="perf-nums">${box('예선 통과', s.pass)}${box('입상', s.win)}</div></div>` : '';
 }
 function historyList(p) {
   return '<ul class="tlm">' + p.t.map(([id, div, result, prize, event]) => {
@@ -40,7 +40,7 @@ function runSearch() {
   if (q.length < 2) { out.innerHTML = q ? '<p class="empty">이름을 두 글자 이상 적어 주세요.</p>' : ''; return; }
   const found = DATA.people.filter(p => p.n.includes(q)).sort((a, b) => (b.n === q) - (a.n === q) || b.t.length - a.t.length);
   out.innerHTML = found.length
-    ? (found.length > 1 ? `<p class="sub">같거나 비슷한 이름 ${found.length}건이에요. 소속을 확인해 주세요.</p>` : '') + found.slice(0, 12).map(memberCard).join('')
+    ? found.slice(0, 12).map(memberCard).join('')
     : '<p class="empty">공개 대회 기록에서 찾지 못했어요.</p>';
 }
 (() => {

@@ -156,25 +156,6 @@
       if ($('q').value) runSearch();
     } catch (e) {} // 연결이 안 되면 저장해 둔 목록을 그대로 쓴다
   }
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-wrong]'); if (!b) return;
-    const open = b.nextElementSibling;
-    if (open) { open.hidden = !open.hidden; return; }
-    b.insertAdjacentHTML('afterend', `<form class="wrong-form" data-person="${h(b.dataset.wrong)}"><label>어떤 점이 다른가요?<textarea rows="3" maxlength="500" placeholder="예: 올해부터 5부로 올렸어요"></textarea></label><p class="sub">운영자만 읽어요. 전화번호는 적지 마세요.</p><button type="submit" class="btn primary big">운영자에게 보내기</button><p class="msg" role="status"></p></form>`);
-    b.nextElementSibling.querySelector('textarea').focus();
-  });
-  document.addEventListener('submit', async e => {
-    const f = e.target.closest('.wrong-form'); if (!f) return;
-    e.preventDefault();
-    const p = state.data.people[Number(f.dataset.person)], body = f.querySelector('textarea').value.trim(), msg = f.querySelector('[role=status]'), btn = f.querySelector('button');
-    if (!body) { msg.textContent = '어떤 점이 다른지 적어 주세요.'; return; }
-    btn.disabled = true; msg.textContent = '보내는 중…';
-    try {
-      await api('dispute_create', { person_key: personKey(p), person_name: p.n, flags: p.f.map(x => [x[0], x[1]]), body });
-      f.innerHTML = '<p class="msg" role="status">운영자에게 보냈어요. 확인되면 표시를 내려요.</p>';
-    } catch (err) { btn.disabled = false; msg.textContent = errText(err); }
-  });
-
   function boot(pack) {
     if (state.booted) return;
     state.booted = true; state.data = pack.data; state.version = pack.version;
@@ -269,7 +250,7 @@
       <article class="card2"><h2>탁구원정대 사용 방법</h2><p>탁구원정대는 무료 테스트 중입니다.</p>
       <h3>전국 대회 찾기</h3><p><a href="#schedule">대회일정</a>에서 예정 대회와 지난 대회를 볼 수 있어요. 지역을 고르고 대회명을 눌러 요강과 최신 일정을 확인하세요.</p>
       ${state.member ? '<h3>선수 찾기</h3><p><a href="#search">검색</a>에서 선수 이름을 두 글자 이상 적어 주세요. 같은 이름이 있으니 소속을 확인하세요. 글자가 작으면 <b>큰 글씨</b>를 누르세요. 승률(예선 통과·입상)은 휴대폰 인증으로 가입한 뒤에 볼 수 있어요. 부수 판정은 운영진만 <a href="#more">더보기</a>에서 로그인해 써요.</p>' : '<h3>선수 부수 확인하기</h3><p><a href="#more">더보기</a>에서 대회를 고른 뒤 <a href="#search">검색·판정</a>에서 선수 이름을 입력하세요. 글자가 작으면 사진 위의 <b>큰 글씨</b>를 누르세요. 오더지에 여러 선수가 있으면 사진을 찍거나 앨범에서 골라 한 번에 확인할 수 있어요. 판정은 참고용이며 최종 판단은 대회 운영진이 합니다.</p>'}
-      <h3>문의와 오류 제보</h3><p><a href="#community-new">커뮤니티에 질문하기</a>에서 문제가 생긴 화면과 상황을 알려 주세요. 커뮤니티는 별명으로 쓰고, <b>비밀글</b>은 글쓴이와 운영자만 봐요. 연락처나 오더지 사진은 올리지 마세요.${state.member ? ' 본인 성적을 숨기고 싶으면 선수 카드의 <b>본인 성적 숨기기 요청</b>을 눌러 주세요.' : ' 선수 카드의 표시가 사실과 다르면 <b>사실과 달라요</b>를 눌러 알려 주세요.'}</p>
+      <h3>문의와 오류 제보</h3><p><a href="#community-new">커뮤니티에 질문하기</a>에서 문제가 생긴 화면과 상황을 알려 주세요. 커뮤니티는 별명으로 쓰고, <b>비밀글</b>은 글쓴이와 운영자만 봐요. 연락처나 오더지 사진은 올리지 마세요.${state.member ? ' 본인 성적을 숨기고 싶으면 선수 카드의 <b>본인 성적 숨기기 요청</b>을 눌러 주세요.' : ''}</p>
       ${state.member ? '' : '<h3>테스트 이용 통계</h3><p>운영 코드로 들어온 기기는 앱이 화면에 열려 있는 동안 임의의 브라우저 식별자로 최근 5분간 이용 기기 수를 집계해요. 같은 브라우저에서 여러 탭을 열어도 한 번으로 세어요.</p>'}</article>`;
   }
   let cSeq = 0;
