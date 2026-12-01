@@ -1,20 +1,25 @@
-// 탁구원정대 앱: 입장 코드 → 데이터 받기(기기에 저장) → 검색·판정 화면(core.js) + 요강 + 커뮤니티 + 더보기
+// 탁구원정대 앱: 데이터 받기(기기에 저장) → 검색·판정 화면(core.js) + 요강 + 커뮤니티 + 더보기
 (() => {
   const CFG = window.TW_CONFIG;
   const $ = id => document.getElementById(id);
   const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ls = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
-  const state = { code: ls.get('tw-code'), admin: ls.get('tw-admin') === '1', data: null, version: '', view: 'search', booted: false };
+  const state = { code: ls.get('tw-code'), admin: ls.get('tw-admin') === '1', token: ls.get('tw-token'), member: false, data: null, version: '', view: 'search', booted: false };
 
-  async function api(action, body = {}, signal) {
+  async function api(action, body = {}, signal, retried) {
     let r;
-    try { r = await fetch(CFG.api, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.key }, body: JSON.stringify({ action, code: state.code, ...body }), signal }); }
+    try { r = await fetch(CFG.api, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.key }, body: JSON.stringify({ action, code: state.code || undefined, token: state.token || undefined, ...body }), signal }); }
     catch (e) { if (e.name === 'AbortError') { const x = new Error('cancelled'); x.code = 'cancelled'; throw x; } const x = new Error('network'); x.code = 'network'; throw x; }
     const j = await r.json().catch(() => ({ error: 'bad_response' }));
+    if (!r.ok && j.error === 'session_expired' && state.token && !retried) {
+      const renewed = await refreshSession();
+      if (renewed) return api(action, body, signal, true);
+      if (renewed === false) logout('다시 로그인해 주세요.');
+    }
     if (!r.ok) { const e = new Error(j.message || j.error || String(r.status)); e.code = j.error || 'http_' + r.status; e.status = r.status; throw e; }
     return j;
   }
-  const errText = e => ({ network: '인터넷 연결을 확인해 주세요.', wrong_code: '입장 코드가 맞지 않아요.', too_many: '코드를 여러 번 틀려서 잠시 막혔어요. 10분 뒤 다시 해 주세요.', admin_only: '관리자만 할 수 있어요.', empty: '빈칸을 채워 주세요.', not_found: '없는 글이에요.', secret: '비밀글이에요.', wrong_pw: '비밀번호가 맞지 않아요.', pw_locked: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 나중에 다시 해 주세요.', bad_pw: '글 비밀번호는 숫자 4자리예요.', reserved_name: '그 별명은 쓸 수 없어요.', slow_down: '짧은 시간에 너무 많이 올렸어요. 잠시 뒤 다시 해 주세요.' }[e.code] || '잠시 뒤 다시 해 주세요. (' + (e.code || e.message) + ')');
+  const errText = e => ({ network: '인터넷 연결을 확인해 주세요.', wrong_code: '코드가 맞지 않아요.', too_many: '코드를 여러 번 틀려서 잠시 막혔어요. 10분 뒤 다시 해 주세요.', admin_only: '관리자만 할 수 있어요.', empty: '빈칸을 채워 주세요.', not_found: '없는 글이에요.', join_required: '가입을 마쳐 주세요.', login_required: '가입이 필요해요.', staff_only: '승인된 운영진만 할 수 있어요.', blocked: '이용이 제한된 계정이에요.', agree_required: '개인정보 동의가 필요해요.', session_expired: '다시 로그인해 주세요.', otp_expired: '인증번호가 맞지 않거나 시간이 지났어요.', over_sms_send_rate_limit: '문자를 너무 자주 요청했어요. 잠시 뒤 다시 해 주세요.', sms_send_failed: '문자를 보내지 못했어요. 잠시 뒤 다시 해 주세요.', secret: '비밀글이에요.', wrong_pw: '비밀번호가 맞지 않아요.', pw_locked: '비밀번호를 여러 번 틀려서 잠시 막혔어요. 나중에 다시 해 주세요.', bad_pw: '글 비밀번호는 숫자 4자리예요.', reserved_name: '그 별명은 쓸 수 없어요.', slow_down: '짧은 시간에 너무 많이 올렸어요. 잠시 뒤 다시 해 주세요.' }[e.code] || '잠시 뒤 다시 해 주세요. (' + (e.code || e.message) + ')');
 
   // ---- 기기 저장소 (IndexedDB): 체육관에서 인터넷이 약해도 검색되게 데이터를 저장 ----
   const idb = () => new Promise((res, rej) => { const q = indexedDB.open('takgu', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
@@ -26,9 +31,10 @@
   // ---- 화면 전환 ----
   function show(id) { for (const x of ['gate', 'loading', 'app']) $(x).hidden = x !== id; }
   async function logout(msg) {
-    ls.del('tw-code'); ls.del('tw-admin'); await idbClear(); state.code = '';
-    if (state.booted) { location.reload(); return; }
-    show('gate'); $('gateMsg').textContent = msg || '';
+    for (const k of ['tw-code', 'tw-admin', 'tw-token', 'tw-refresh', 'tw-staff', 'tw-nick-account']) ls.del(k);
+    await idbClear(); state.code = ''; state.token = '';
+    if (msg) ls.set('tw-notice', msg);
+    location.reload();
   }
 
   // ---- 입장 ----
@@ -48,12 +54,17 @@
     return { version: r.version, data: JSON.parse(text) };
   }
   async function start() {
-    const cached = await idbGet('data');
+    let cached = await idbGet('data');
+    const wantMember = !state.code && ls.get('tw-staff') !== '1';
+    if (cached && cached.data && (cached.data.kind === 'member') !== wantMember) cached = null; // 권한이 바뀌면 새로 받는다
     if (cached && cached.data) { boot(cached); checkUpdate(cached.version); return; }
     show('loading'); $('loadMsg').textContent = '선수 데이터를 받고 있어요 (처음 한 번, 약 3MB)';
     $('retry').hidden = true;
     try { const fresh = await fetchData(); await idbSet('data', fresh); boot(fresh); }
-    catch (e) { if (e.code === 'wrong_code') return logout(errText(e)); $('loadMsg').textContent = errText(e); $('retry').hidden = false; }
+    catch (e) {
+      if (['wrong_code', 'session_expired', 'blocked'].includes(e.code) && (state.code || state.token)) return logout(errText(e));
+      $('loadMsg').textContent = errText(e); $('retry').hidden = false;
+    }
   }
   $('retry').addEventListener('click', start);
   async function checkUpdate(version) {
@@ -64,7 +75,8 @@
       await idbSet('data', { version: r.version, data: JSON.parse(await res.text()) });
       banner('새 선수 데이터를 받았어요.', '지금 적용', () => location.reload());
     } catch (e) {
-      if (e.code === 'wrong_code') return logout('입장 코드가 바뀌었어요. 새 코드를 넣어 주세요.');
+      if (e.code === 'wrong_code' && state.code) return logout('운영 코드가 바뀌었어요. 더보기에서 다시 로그인해 주세요.');
+      if (['session_expired', 'blocked'].includes(e.code)) return logout(errText(e));
       if (e.code === 'network') banner('인터넷이 연결되지 않았어요. 저장해 둔 데이터로 검색해요.');
     }
   }
@@ -149,12 +161,16 @@
     if (state.booted) return;
     state.booted = true; state.data = pack.data; state.version = pack.version;
     window.__DATA = pack.data;
-    applyCleared(pack.data, savedCleared());
-    startUsage();
+    state.member = pack.data.kind === 'member';
+    document.body.classList.toggle('member', state.member);
+    window.twApi = api; window.twErr = errText;
+    if (!state.member) applyCleared(pack.data, savedCleared());
+    if (!state.member) startUsage();
     addScheduled(pack.data);
     show('app');
-    const s = document.createElement('script'); s.src = 'core.js';
-    s.onload = () => { document.body.classList.add('ready'); linkBox(); setupEntryLookup(); route(); syncCleared(); };
+    const notice = ls.get('tw-notice'); if (notice) { ls.del('tw-notice'); banner(notice); }
+    const s = document.createElement('script'); s.src = state.member ? 'member.js' : 'core.js';
+    s.onload = () => { document.body.classList.add('ready'); if (state.member) route(); else { linkBox(); setupEntryLookup(); route(); syncCleared(); } checkRole(); };
     s.onerror = () => banner('화면을 불러오지 못했어요.', '다시 열기', () => location.reload());
     document.body.appendChild(s);
     $('nav').querySelector('[data-view="more"] span').textContent = state.admin ? '관리' : '더보기';
@@ -174,6 +190,7 @@
   function route() {
     const [v, arg] = location.hash.replace('#', '').split('-');
     state.view = VIEWS.includes(v) ? v : 'search';
+    if (state.member && (state.view === 'check' || state.view === 'rules')) state.view = 'search';
     for (const x of VIEWS) $('view-' + x).hidden = x !== state.view;
     for (const b of $('nav').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.view === (TAB[state.view] || state.view) ? 'page' : 'false');
     document.body.classList.toggle('court-home', state.view === 'search');
@@ -233,9 +250,9 @@
     box().innerHTML = `<div class="chead"><a class="btn" href="#community">커뮤니티 목록</a></div>
       <article class="card2"><h2>탁구원정대 사용 방법</h2><p>탁구원정대는 무료 테스트 중입니다.</p>
       <h3>전국 대회 찾기</h3><p><a href="#schedule">대회일정</a>에서 예정 대회와 지난 대회를 볼 수 있어요. 지역을 고르고 대회명을 눌러 요강과 최신 일정을 확인하세요.</p>
-      <h3>선수 부수 확인하기</h3><p><a href="#more">더보기</a>에서 대회를 고른 뒤 <a href="#search">검색·판정</a>에서 선수 이름을 입력하세요. 글자가 작으면 사진 위의 <b>큰 글씨</b>를 누르세요. 오더지에 여러 선수가 있으면 사진을 찍거나 앨범에서 골라 한 번에 확인할 수 있어요. 판정은 참고용이며 최종 판단은 대회 운영진이 합니다.</p>
-      <h3>문의와 오류 제보</h3><p><a href="#community-new">커뮤니티에 질문하기</a>에서 문제가 생긴 화면과 상황을 알려 주세요. 커뮤니티는 별명으로 쓰고, <b>비밀글</b>은 글쓴이와 운영자만 봐요. 연락처나 오더지 사진은 올리지 마세요. 선수 카드의 표시가 사실과 다르면 <b>사실과 달라요</b>를 눌러 알려 주세요.</p>
-      <h3>테스트 이용 통계</h3><p>입장 코드만 있으면 이용할 수 있어요. 앱이 화면에 열려 있는 동안 임의의 브라우저 식별자로 최근 5분간 이용 기기 수를 집계해요. 같은 브라우저에서 여러 탭을 열어도 한 번으로 세어요.</p></article>`;
+      ${state.member ? '<h3>선수 찾기</h3><p><a href="#search">검색</a>에서 선수 이름을 두 글자 이상 적어 주세요. 같은 이름이 있으니 소속을 확인하세요. 글자가 작으면 <b>큰 글씨</b>를 누르세요. 승률(예선 통과·입상)은 휴대폰 인증으로 가입한 뒤에 볼 수 있어요. 부수 판정은 운영진만 <a href="#more">더보기</a>에서 로그인해 써요.</p>' : '<h3>선수 부수 확인하기</h3><p><a href="#more">더보기</a>에서 대회를 고른 뒤 <a href="#search">검색·판정</a>에서 선수 이름을 입력하세요. 글자가 작으면 사진 위의 <b>큰 글씨</b>를 누르세요. 오더지에 여러 선수가 있으면 사진을 찍거나 앨범에서 골라 한 번에 확인할 수 있어요. 판정은 참고용이며 최종 판단은 대회 운영진이 합니다.</p>'}
+      <h3>문의와 오류 제보</h3><p><a href="#community-new">커뮤니티에 질문하기</a>에서 문제가 생긴 화면과 상황을 알려 주세요. 커뮤니티는 별명으로 쓰고, <b>비밀글</b>은 글쓴이와 운영자만 봐요. 연락처나 오더지 사진은 올리지 마세요.${state.member ? ' 본인 성적을 숨기고 싶으면 선수 카드의 <b>본인 성적 숨기기 요청</b>을 눌러 주세요.' : ' 선수 카드의 표시가 사실과 다르면 <b>사실과 달라요</b>를 눌러 알려 주세요.'}</p>
+      ${state.member ? '' : '<h3>테스트 이용 통계</h3><p>운영 코드로 들어온 기기는 앱이 화면에 열려 있는 동안 임의의 브라우저 식별자로 최근 5분간 이용 기기 수를 집계해요. 같은 브라우저에서 여러 탭을 열어도 한 번으로 세어요.</p>'}</article>`;
   }
   let cSeq = 0;
   async function community(arg) {
@@ -351,9 +368,11 @@
     button.disabled = true;
     try {
       const result = await api('hello', {code});
-      if (result.admin !== true) { msg.textContent = '일반 입장 코드예요. 관리자 코드를 입력해 주세요.'; return; }
+      if (result.admin !== true) { msg.textContent = '운영 코드예요. 관리자 코드를 입력해 주세요.'; return; }
       if (!form.isConnected || state.view !== 'more') return;
-      setAccess(code, true); more(false);
+      setAccess(code, true);
+      if (state.member) { await idbClear(); location.reload(); return; } // 운영 자료를 새로 받는다
+      more(false);
     } catch (err) { msg.textContent = errText(err); }
     finally { button.disabled = false; }
   }
@@ -364,7 +383,7 @@
       const { disputes } = await api('dispute_list'); if (out !== $('dispOut')) return;
       disputes.sort((a, b) => (b.status === 'open') - (a.status === 'open'));
       const act = (d, status, label) => `<button type="button" class="btn" data-decide="${status}" data-id="${d.id}">${label}</button>`;
-      out.innerHTML = disputes.length ? '<ul class="disputes">' + disputes.map(d => `<li><p class="by"><b>${h(d.person_name)}</b> · ${when(d.created_at)} · ${DISPUTE[d.status] || ''}</p><p class="body">${h(d.body)}</p><details><summary>표시 내용 ${(d.flags || []).length}건</summary><ul>${(d.flags || []).map(f => `<li>${h(f[1])}</li>`).join('')}</ul></details><div class="row">${d.status === 'open' ? act(d, 'cleared', '표시 내리기') + act(d, 'kept', '그대로 두기') : act(d, 'open', '다시 검토')}</div></li>`).join('') + '</ul>' : '<p class="sub">받은 신청이 없어요.</p>';
+      out.innerHTML = disputes.length ? '<ul class="disputes">' + disputes.map(d => `<li><p class="by"><b>${h(d.person_name)}</b> · ${when(d.created_at)} · ${(d.flags || [])[0]?.[0] === 'hide' ? '성적 숨김 요청 · ' : ''}${DISPUTE[d.status] || ''}</p><p class="body">${h(d.body)}</p><details><summary>표시 내용 ${(d.flags || []).length}건</summary><ul>${(d.flags || []).map(f => `<li>${h(f[1])}</li>`).join('')}</ul></details><div class="row">${d.status === 'open' ? act(d, 'cleared', (d.flags || [])[0]?.[0] === 'hide' ? '숨김 처리' : '표시 내리기') + act(d, 'kept', '그대로 두기') : act(d, 'open', '다시 검토')}</div></li>`).join('') + '</ul>' : '<p class="sub">받은 신청이 없어요.</p>';
     } catch (e) { if (out === $('dispOut')) out.innerHTML = `<p class="sub">${h(errText(e))}</p>`; }
   }
   $('more').addEventListener('click', async e => {
@@ -373,20 +392,23 @@
     try { await api('dispute_decide', { id: Number(b.dataset.id), status: b.dataset.decide }); await syncCleared(); loadDisputes(); }
     catch (err) { b.disabled = false; b.textContent = errText(err); }
   });
-  function more(checkRole = true) {
+  function more(check = true) {
+    if (state.member && !state.admin) return memberMore();
     const tourBox = $('tourBox'), rosterForm = $('kForm');
     $('more').innerHTML = `<h2>${state.admin ? '관리' : '더보기'}</h2>
       ${state.admin ? '<section class="card2"><h3>이용 현황</h3><dl class="usage-counts"><div><dt>최근 5분 이용 기기</dt><dd id="activeCount">—</dd></div><div><dt>가입자 수</dt><dd id="memberCount">—</dd></div></dl><p class="sub" id="usageStatus" role="status">집계 중…</p><button class="btn small" type="button" id="usageReload">새로고침</button></section>' : ''}
       ${state.admin ? '' : '<details class="card2"><summary>관리자 로그인</summary><form id="adminLogin" class="form"><p class="sub">최근 이용 기기와 가입자 수를 확인하려면 관리자 코드를 입력하세요.</p><label class="field"><span>관리자 코드</span><input type="password" name="access" required maxlength="128" autocomplete="off"></label><button class="btn primary" type="submit">관리 화면 열기</button><p role="status" class="msg"></p></form></details>'}
       ${state.admin ? `<section class="card2"><h3>판정 정확도</h3><button type="button" class="btn" id="accBtn">기록 불러오기</button><div id="accOut"></div></section>` : ''}
-      <button type="button" class="btn quiet" id="outBtn">이 기기에서 나가기</button>`;
+      <button type="button" class="btn quiet" id="outBtn">운영진 로그아웃</button>`;
     $('outBtn').before(tourBox, rosterForm);
     const adminBox = $('adminLogin')?.closest('details');
     if (adminBox) $('outBtn').before(adminBox); // 관리자 로그인은 맨 아래
     if (state.admin) { tourBox.insertAdjacentHTML('beforebegin', '<section class="card2"><h3>이의 신청</h3><div id="dispOut"><p class="sub">불러오는 중…</p></div></section>'); loadDisputes(); }
-    $('outBtn').addEventListener('click', e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 나가요'; return; } logout(); });
+    if (state.admin) { $('tourBox').insertAdjacentHTML('beforebegin', '<section class="card2"><h3>회원 관리</h3><div id="memberOut"><p class="sub">불러오는 중…</p></div></section>'); loadMembers(); }
+    if (state.token) { $('outBtn').insertAdjacentHTML('beforebegin', accountCard()); $('outBtn').hidden = true; }
+    $('outBtn').addEventListener('click', e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 로그아웃해요'; return; } logout(); });
     $('adminLogin')?.addEventListener('submit', enterAdmin);
-    if (checkRole) {
+    if (check && state.code) {
       const code = state.code;
       api('hello').then(({admin}) => {
         if (state.code !== code || typeof admin !== 'boolean' || admin === state.admin) return;
@@ -764,7 +786,7 @@
     const tags = (kind ? kindTag(kind) : '') + (x.types || []).filter(t => !(kind && t === '오픈')).map(t => `<span class="tg tg-${cls[t] || 'team'}">${h(t)}</span>`).join('') +
       (!largeOnly(x.title) && x.entries && x.entries.length ? `<a class="tg tg-check" href="#check-${h(x.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.500V19M10 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM15.500 9l2 2 3.500-4"/></svg>명단 판정 가능</a>` : '');
     return `<li class="sch${week ? ' week' : ''}" data-u="${h(x.url || '')}"><div class="sch-date">${d ? `<span>${d.getMonth() + 1}월</span><b>${d.getDate()}</b><span>${WD[d.getDay()]}</span>` : '<span>미정</span>'}</div>
-      <div class="sch-main">${tags ? `<p class="sch-tags">${tags}</p>` : ''}${name}${placeLine(x)}${!largeOnly(x.title) && state.data.tours[x.id] && rosterSupported(x.url) ? `<label class="sch-pick"><input type="radio" name="filter-tour" value="${h(x.id)}"><span>신청 명단 확인</span></label>` : ''}</div>
+      <div class="sch-main">${tags ? `<p class="sch-tags">${tags}</p>` : ''}${name}${placeLine(x)}${!state.member && !largeOnly(x.title) && state.data.tours[x.id] && rosterSupported(x.url) ? `<label class="sch-pick"><input type="radio" name="filter-tour" value="${h(x.id)}"><span>신청 명단 확인</span></label>` : ''}</div>
       <button type="button" class="sch-fav" data-fav="${h(x.id)}" data-aliases="${h(JSON.stringify(x.aliases || [x.id]))}" aria-pressed="${fav}" aria-label="${h(x.title)} 관심 대회 저장">${BOOKMARK}</button></li>`;
   }
   let schedulePeriod = 'upcoming', scheduleLimit = 50;
@@ -870,8 +892,147 @@
     if (location.hash !== '#search') location.hash = 'search';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
+  // ---- 가입(성적 비율 보기)과 운영진 로그인. 가입 화면은 config.js의 auth가 'phone'일 때만 켠다 ----
+  const PHONE_MODE = CFG.auth === 'phone';
+  const authUrl = p => new URL('/auth/v1/' + p, CFG.api).href;
+  async function authCall(path, body) {
+    let r;
+    try { r = await fetch(authUrl(path), { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.key }, body: JSON.stringify(body) }); }
+    catch (e) { throw Object.assign(new Error('network'), { code: 'network' }); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error('auth'), { code: j.error_code || (r.status === 429 ? 'over_sms_send_rate_limit' : 'auth') });
+    return j;
+  }
+  function saveSession(s) { state.token = s.access_token; ls.set('tw-token', s.access_token); ls.set('tw-refresh', s.refresh_token); }
+  let refreshing = null;
+  function refreshSession() { // true: 새로 받음, false: 다시 로그인 필요, null: 연결 안 됨
+    refreshing ||= (async () => {
+      const token = ls.get('tw-refresh'); if (!token) return false;
+      try { saveSession(await authCall('token?grant_type=refresh_token', { refresh_token: token })); return true; }
+      catch (e) { return e.code === 'network' ? null : false; }
+    })().finally(() => { refreshing = null; });
+    return refreshing;
+  }
+  const isStaffRole = role => role === 'staff' || role === 'admin';
+  async function enterAs(me) { // 권한에 맞는 자료를 다시 받는다
+    ls.set('tw-staff', isStaffRole(me.role) ? '1' : '0'); ls.set('tw-nick-account', me.nickname || '');
+    await idbClear(); location.reload();
+  }
+  // 승인·해제로 권한이 바뀌면 저장해 둔 자료를 지우고 다시 받는다
+  async function checkRole() {
+    if (!state.token || state.code) return;
+    try {
+      const me = await api('me');
+      if (!me.joined) { if (ls.get('tw-nick-account')) logout('가입 정보가 없어요. 다시 가입해 주세요.'); return; } // 가입을 마치기 전이면 그대로 둔다
+      const staff = isStaffRole(me.role) ? '1' : '0';
+      if (staff !== (ls.get('tw-staff') || '0')) { ls.set('tw-staff', staff); await idbClear(); location.reload(); }
+    } catch (e) { if (e.code === 'blocked') logout(errText(e)); }
+  }
+  let gateStep = null;
+  function buildGate() {
+    const gate = $('gate'), codeForm = $('gateForm');
+    gate.querySelector('p').textContent = '휴대폰 번호로 가입하면 선수별 승률(예선 통과·입상)을 볼 수 있어요. 비밀번호는 필요 없어요.';
+    codeForm.hidden = true;
+    codeForm.insertAdjacentHTML('beforebegin', `
+      <form id="phoneForm" class="gate-step"><input id="phoneIn" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="13" placeholder="010-0000-0000" aria-label="휴대폰 번호"><button class="btn primary big" type="submit">인증번호 받기</button></form>
+      <form id="otpForm" class="gate-step" hidden><p id="otpTo"></p><input id="otpIn" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="인증번호 6자리" aria-label="인증번호"><button class="btn primary big" type="submit">확인</button><button type="button" class="btn quiet" id="otpBack">번호 다시 입력</button></form>
+      <form id="joinForm" class="gate-step" hidden><input id="nickIn" maxlength="20" placeholder="별명 (2글자 이상)" aria-label="별명">
+        <label class="agree"><input type="checkbox" id="agreeIn"> 개인정보 수집·이용에 동의해요 (필수, 만 14세 이상)</label>
+        <details class="privacy"><summary>무엇을 수집하나요?</summary><p>휴대폰 번호와 별명을 본인 확인과 이용 관리에만 써요. 탈퇴하면 바로 지워요. 동의하지 않으면 가입할 수 없어요.</p></details>
+        <button class="btn primary big" type="submit">가입하고 승률 보기</button></form>`);
+    $('gateMsg').insertAdjacentHTML('afterend', '<button type="button" class="btn quiet" id="gateClose">나중에 할게요</button>');
+    $('gateClose').addEventListener('click', () => show('app'));
+    window.addEventListener('hashchange', () => { if (!$('gate').hidden) show('app'); });
+    const step = gateStep = id => { for (const x of ['phoneForm', 'otpForm', 'joinForm']) $(x).hidden = x !== id; $('gateMsg').textContent = ''; $(id).querySelector('input')?.focus(); };
+    let phone = '', sentAt = 0;
+    const run = async (form, message, fn) => { const b = form.querySelector('[type=submit]'); b.disabled = true; $('gateMsg').textContent = message; try { await fn(); } catch (e) { $('gateMsg').textContent = errText(e); } finally { b.disabled = false; } };
+    $('phoneIn').addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 11); e.target.value = d.replace(/^(\d{3})(\d{0,4})(\d{0,4}).*/, (m, a, b, c) => [a, b, c].filter(Boolean).join('-')); });
+    $('phoneForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const d = $('phoneIn').value.replace(/\D/g, '');
+      if (!/^01[016789]\d{7,8}$/.test(d)) { $('gateMsg').textContent = '휴대폰 번호를 확인해 주세요.'; return; }
+      const next = '+82' + d.slice(1);
+      if (next === phone && Date.now() - sentAt < 60000) { step('otpForm'); $('gateMsg').textContent = '방금 보낸 인증번호를 넣어 주세요.'; return; }
+      run(e.target, '문자를 보내고 있어요…', async () => { await authCall('otp', { phone: next, create_user: true }); phone = next; sentAt = Date.now(); $('otpTo').textContent = $('phoneIn').value + '로 보낸 번호를 넣어 주세요.'; $('otpIn').value = ''; step('otpForm'); });
+    });
+    $('otpBack').addEventListener('click', () => step('phoneForm'));
+    $('otpForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const token = $('otpIn').value.replace(/\D/g, '');
+      if (token.length !== 6) { $('gateMsg').textContent = '6자리를 넣어 주세요.'; return; }
+      run(e.target, '확인하고 있어요…', async () => {
+        saveSession(await authCall('verify', { phone, token, type: 'sms' }));
+        const me = await api('me');
+        if (!me.joined) return step('joinForm');
+        $('gateMsg').textContent = ''; await enterAs(me);
+      });
+    });
+    $('joinForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const nickname = $('nickIn').value.trim();
+      if (nickname.length < 2) { $('gateMsg').textContent = '별명을 두 글자 이상 적어 주세요.'; return; }
+      if (!$('agreeIn').checked) { $('gateMsg').textContent = '동의에 체크해 주세요.'; return; }
+      run(e.target, '가입하고 있어요…', async () => { await api('join', { nickname, agree: true }); ls.set('tw-nick', nickname); const me = await api('me'); $('gateMsg').textContent = ''; await enterAs(me); });
+    });
+  }
+  async function openJoin() {
+    if (!PHONE_MODE) return;
+    if (!gateStep) buildGate();
+    try { sessionStorage.setItem('tw-q', $('q')?.value || ''); } catch (e) {} // 가입 뒤 같은 검색을 다시 보여 준다
+    show('gate'); window.scrollTo(0, 0);
+    gateStep('phoneForm');
+    if (!state.token) return;
+    try { const me = await api('me'); if (me.joined) return enterAs(me); gateStep('joinForm'); } // 인증만 하고 가입을 안 마친 경우
+    catch (e) { $('gateMsg').textContent = errText(e); }
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-join]')) openJoin(); });
+  // ---- 회원의 더보기 화면과 관리자의 회원 관리 ----
+  function accountCard() {
+    return `<section class="card2"><h3>내 계정</h3><p class="sub">${h(ls.get('tw-nick-account') || '회원')}님으로 이용 중이에요.</p><div class="row"><button type="button" class="btn" data-account="logout">로그아웃</button><button type="button" class="btn quiet" data-account="leave">탈퇴</button></div></section>`;
+  }
+  function joinCard() {
+    if (state.token && ls.get('tw-nick-account')) return accountCard();
+    return `<section class="card2"><h3>승률 보기</h3>${PHONE_MODE ? '<p class="sub">휴대폰 번호로 가입하면 선수별 예선 통과·입상 승률을 볼 수 있어요.</p><button type="button" class="btn primary big" data-join>가입하고 승률 보기</button>' : '<p class="sub">가입하면 승률을 볼 수 있게 준비하고 있어요.</p>'}</section>`;
+  }
+  function memberMore() {
+    $('more').innerHTML = `<h2>더보기</h2>${joinCard()}
+      <details class="card2"><summary>운영진 로그인</summary><form id="operatorLogin" class="form"><p class="sub">부수 판정과 접수 명단 검사는 운영진만 써요. 받은 코드를 넣어 주세요.</p><label class="field"><span>운영 코드</span><input type="password" name="access" required maxlength="128" autocomplete="off" autocapitalize="characters"></label><button class="btn primary" type="submit">운영 화면 열기</button><p role="status" class="msg"></p></form></details>`;
+    $('operatorLogin').addEventListener('submit', operatorLogin);
+  }
+  async function operatorLogin(e) {
+    e.preventDefault();
+    const form = e.currentTarget, button = form.querySelector('button'), msg = form.querySelector('[role=status]');
+    const code = form.elements.access.value.replace(/\s+/g, '').toUpperCase(); if (!code) return;
+    button.disabled = true; msg.textContent = '확인하고 있어요…';
+    try {
+      const r = await api('hello', { code });
+      for (const k of ['tw-token', 'tw-refresh', 'tw-staff', 'tw-nick-account']) ls.del(k);
+      ls.set('tw-code', code); ls.set('tw-admin', r.admin ? '1' : '0');
+      await idbClear(); location.reload();
+    } catch (err) { msg.textContent = errText(err); button.disabled = false; }
+  }
+  const ROLE = { member: '회원', staff: '운영진', blocked: '차단' };
+  async function loadMembers() {
+    const out = $('memberOut'); if (!out) return;
+    try {
+      const { members } = await api('members_list'); if (out !== $('memberOut')) return;
+      const act = (m, role, label) => `<button type="button" class="btn" data-role="${role}" data-user="${h(m.user_id)}">${label}</button>`;
+      out.innerHTML = members.length ? '<ul class="disputes">' + members.map(m => `<li><p class="by"><b>${h(m.nickname)}</b> · ${when(m.created_at)} · ${ROLE[m.role] || ''}</p><div class="row">${m.role === 'staff' ? act(m, 'member', '운영진 해제') : m.role === 'blocked' ? act(m, 'member', '차단 해제') : act(m, 'staff', '운영진 승인')}${m.role !== 'blocked' ? act(m, 'blocked', '차단') : ''}</div></li>`).join('') + '</ul>' : '<p class="sub">가입한 회원이 없어요.</p>';
+    } catch (e) { if (out === $('memberOut')) out.innerHTML = `<p class="sub">${h(errText(e))}</p>`; }
+  }
+  $('more').addEventListener('click', async e => {
+    const r = e.target.closest('[data-role]');
+    if (r) { r.disabled = true; try { await api('member_decide', { user_id: r.dataset.user, role: r.dataset.role }); loadMembers(); } catch (err) { r.disabled = false; r.textContent = errText(err); } return; }
+    const a = e.target.closest('[data-account]'); if (!a) return;
+    if (a.dataset.account === 'logout') return logout();
+    if (!a.dataset.sure) { a.dataset.sure = '1'; a.textContent = '한 번 더 누르면 탈퇴해요'; return; }
+    a.disabled = true;
+    try { await api('leave'); await logout(); } catch (err) { a.disabled = false; a.textContent = errText(err); }
+  });
+
   // ---- 시작 ----
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (/KAKAOTALK/i.test(navigator.userAgent || '')) $('kakao').hidden = false;
-  if (state.code) start(); else show('gate');
+  if (!PHONE_MODE) state.token = '';
+  start();
 })();

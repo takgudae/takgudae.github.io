@@ -276,3 +276,16 @@ ul.disputes .row{display:flex;gap:8px;flex-wrap:wrap}ul.disputes .row .btn{min-h
 .sch-place .sch-hall{flex:0 1 auto;max-width:calc(100% - 22px)}
 .sch-days{white-space:nowrap}
 .sch-wait{font-size:14px}
+
+/* 문자 인증 가입과 회원 화면 */
+.gate-step{display:grid;gap:10px;width:100%;max-width:360px;margin:0 auto}.gate-step[hidden]{display:none}
+.gate-step input:not([type=checkbox]){min-height:54px;border:1.5px solid var(--line,#dce2d9);border-radius:12px;padding:0 14px;font:500 20px var(--fb);text-align:center;background:#fff;color:#19221a}
+.gate-step p{margin:0}
+.agree{display:flex;align-items:center;gap:8px;min-height:44px;font-size:16px;font-weight:700;text-align:left}.agree input{flex:none;width:22px;height:22px;accent-color:#244b35}
+.privacy{text-align:left;font-size:14px}.privacy summary,.code-login summary{min-height:40px;display:flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer;text-decoration:underline}
+.code-login{width:100%;max-width:360px;margin:14px auto 0}
+.card2 .row{display:flex;gap:8px;flex-wrap:wrap}
+.hide-btn{justify-self:center}
+body.member #tourBox,body.member #kakao{display:none}
+.perf.lock{display:grid;gap:8px}.perf.lock p{margin:0}
+#gateClose{margin:10px auto 0}
