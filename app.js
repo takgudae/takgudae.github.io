@@ -74,8 +74,12 @@
   }
   async function start() {
     let cached = await idbGet('data');
-    const wantMember = !state.code && ls.get('tw-staff') !== '1';
-    if (cached && cached.data && (cached.data.kind === 'member') !== wantMember) cached = null; // 권한이 바뀌면 새로 받는다
+    const staff = !!state.code || (!!state.token && ls.get('tw-staff') === '1');
+    const joined = !!state.token && !!ls.get('tw-nick-account');
+    if (cached?.data) {
+      const memberPack = cached.data.kind === 'member';
+      if (staff === memberPack || (memberPack && (cached.data.rates === true) !== joined)) cached = null;
+    }
     if (cached && cached.data) { boot(cached); checkUpdate(cached.version); return; }
     show('loading'); $('loadMsg').textContent = '선수 데이터를 받고 있어요 (처음 한 번, 약 3MB)';
     $('retry').hidden = true;
@@ -1032,6 +1036,5 @@
   // ---- 시작 ----
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (/KAKAOTALK/i.test(navigator.userAgent || '')) $('kakao').hidden = false;
-  if (!PHONE_MODE) state.token = '';
   start();
 })();
