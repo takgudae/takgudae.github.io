@@ -24,10 +24,15 @@ function historyList(p) {
     return `<li><div class="d1"><span class="dv">${esc(dv(div))}</span><span class="${prize ? 'rk' : 'mx'}">${esc(result)}</span><span class="dt num">${esc((t.d || '').slice(2).replace(/-/g, '.'))}</span></div><div class="d2">${t.u ? `<a href="${esc(t.u)}" target="_blank" rel="noopener">${esc(t.t)}</a>` : esc(t.t)}</div>${event ? `<div class="d3"><span class="mx">${esc(event)}</span></div>` : ''}</li>`;
   }).join('') + '</ul>';
 }
+// 협회 등록부수: 자료에 협회 정보가 실려 있을 때만 보인다 (없는 자료에서 '미등록'으로 잘못 보이지 않게)
+const kv = (label, val, cls = '') => `<span class="kv ${cls}"><small>${esc(label)}</small><b>${esc(val)}</b></span>`;
+const HAS_REG = Array.isArray(DATA.regOnly) || DATA.people.some(p => 'r' in p || 'ra' in p);
+const regKv = p => !HAS_REG ? '' : p.ra ? kv('협회', `같은 이름 ${p.ra}명`) : p.r ? kv('협회 ' + p.r[0], dv(p.r[1]), 'reg') : kv('협회', '미등록');
 function memberCard(p) {
   const i = DATA.people.indexOf(p);
+  const kvs = regKv(p) + (p.div !== null && p.div !== undefined ? kv('최근 지역부수', dv(p.div)) : '');
   return `<div class="card"><div class="who"><b>${esc(p.n)}</b><span class="orgs">${esc(p.o.join(' · ') || '소속 기록 없음')}</span></div>
-    ${p.div !== null ? `<div class="kvs"><span class="kv"><small>최근 지역부수</small><b>${esc(dv(p.div))}</b></span></div>` : ''}
+    ${kvs ? `<div class="kvs">${kvs}</div>` : ''}
     ${perfBlock(p)}
     <label class="toggle hist"><input type="checkbox" data-mhist="${i}"><span>대회 기록 보기 (${historyRows(p).length}건)</span></label>
     <div class="histbox" id="m${i}" hidden></div>
@@ -36,7 +41,11 @@ function memberCard(p) {
 function runSearch() {
   const q = document.getElementById('q').value.replace(/\s+/g, ''), out = document.getElementById('searchOut');
   if (q.length < 2) { out.innerHTML = q ? '<p class="empty">이름을 두 글자 이상 적어 주세요.</p>' : ''; return; }
-  out.innerHTML = searchPlayerGroups(DATA.people, DATA.tours, q, memberCard, 12).html || '<p class="empty">공개 대회 기록에서 찾지 못했어요.</p>';
+  const result = searchPlayerGroups(DATA.people, DATA.tours, q, memberCard, 12);
+  // 대회 기록은 없고 협회 명단에만 있는 선수
+  const regOnly = (DATA.regOnly || []).filter(x => x.n.includes(q)).slice(0, Math.max(0, 12 - result.count))
+    .map(x => `<div class="card"><div class="who"><b>${esc(x.n)}</b><span class="orgs">대회 기록 없음</span></div><div class="kvs">${x.r.map(r => kv('협회 ' + r[0], dv(r[1]), 'reg')).join('')}</div></div>`).join('');
+  out.innerHTML = (result.html + regOnly) || '<p class="empty">대회 기록과 협회 명단 모두에서 찾지 못했어요.</p>';
 }
 (() => {
   document.getElementById('photoBox')?.remove();
