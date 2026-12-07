@@ -1,6 +1,6 @@
 {
- "name": "탁구원정대",
- "short_name": "탁구원정대",
+ "name": "탁구부수조회",
+ "short_name": "탁구부수조회",
  "description": "탁구 대회 부수 확인",
  "start_url": "./",
  "scope": "./",

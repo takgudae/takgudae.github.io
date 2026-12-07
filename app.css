@@ -1,4 +1,4 @@
-/* 탁구원정대 앱 껍데기: 입장 화면, 아래 메뉴, 커뮤니티, 관리 */
+/* 탁구부수조회 앱 껍데기: 입장 화면, 아래 메뉴, 커뮤니티, 관리 */
 [hidden]{display:none!important}
 body{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
 body.gated{padding-bottom:0}

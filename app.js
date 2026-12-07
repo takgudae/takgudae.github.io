@@ -1,4 +1,4 @@
-// 탁구원정대 앱: 데이터 받기(기기에 저장) → 검색·판정 화면(core.js) + 요강 + 커뮤니티 + 더보기
+// 탁구부수조회 앱: 데이터 받기(기기에 저장) → 검색·판정 화면(core.js) + 요강 + 커뮤니티 + 더보기
 (() => {
   const CFG = window.TW_CONFIG;
   const $ = id => document.getElementById(id);
@@ -248,10 +248,10 @@
   const pwMemory = {}; // 맞게 연 비밀글의 비밀번호는 화면을 닫기 전까지만 기억한다
   const LOCK = '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V7a6 6 0 0 1 12 0v3M5 10h14v11H5z"/></svg>';
   const nameField = () => `<label class="field"><span>별명</span><input id="cName" maxlength="20" autocomplete="nickname" value="${h(myName())}" placeholder="예: 라켓초보"></label>`;
-  const guideLink = '<a class="guide-link" href="#community-guide"><strong>공지</strong> 탁구원정대 사용 방법 <span aria-hidden="true">›</span></a>';
+  const guideLink = '<a class="guide-link" href="#community-guide"><strong>공지</strong> 탁구부수조회 사용 방법 <span aria-hidden="true">›</span></a>';
   function showGuide() {
     box().innerHTML = `<div class="chead"><a class="btn" href="#community">커뮤니티 목록</a></div>
-      <article class="card2"><h2>탁구원정대 사용 방법</h2><p>탁구원정대는 무료 테스트 중입니다.</p>
+      <article class="card2"><h2>탁구부수조회 사용 방법</h2><p>탁구부수조회는 무료 테스트 중입니다.</p>
       <h3>전국 대회 찾기</h3><p><a href="#schedule">대회일정</a>에서 예정 대회와 지난 대회를 볼 수 있어요. 지역을 고르고 대회명을 눌러 요강과 최신 일정을 확인하세요.</p>
       ${state.member ? '<h3>선수 찾기</h3><p><a href="#search">검색</a>에서 선수 이름을 두 글자 이상 적어 주세요. 같은 이름이 있으니 소속을 확인하세요. 글자가 작으면 <b>큰 글씨</b>를 누르세요. 본선 승률은 휴대폰 인증으로 가입한 뒤에 볼 수 있어요. 부수 판정은 운영진만 <a href="#more">더보기</a>에서 로그인해 써요.</p>' : '<h3>선수 부수 확인하기</h3><p><a href="#more">더보기</a>에서 대회를 고른 뒤 <a href="#search">검색·판정</a>에서 선수 이름을 입력하세요. 글자가 작으면 사진 위의 <b>큰 글씨</b>를 누르세요. 오더지에 여러 선수가 있으면 사진을 찍거나 앨범에서 골라 한 번에 확인할 수 있어요. 판정은 참고용이며 최종 판단은 대회 운영진이 합니다.</p>'}
       <h3>문의와 오류 제보</h3><p><a href="#community-new">커뮤니티에 질문하기</a>에서 문제가 생긴 화면과 상황을 알려 주세요. 커뮤니티는 별명으로 쓰고, <b>비밀글</b>은 글쓴이와 운영자만 봐요. 연락처나 오더지 사진은 올리지 마세요.${state.member ? ' 본인 성적을 숨기고 싶으면 선수 카드의 <b>본인 성적 숨기기 요청</b>을 눌러 주세요.' : ''}</p>
