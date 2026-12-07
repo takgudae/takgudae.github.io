@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-07T00:33:05.437Z",
+  "checkedAt": "2026-12-07T08:30:34.627Z",
   "list": [
     {
       "id": "NTT208",
@@ -117,6 +117,16 @@
       "region": "충남",
       "src": "뉴티티플레이",
       "url": "https://www.newttplay.co.kr/bbs/board.php?bo_table=gamecup&wr_id=197"
+    },
+    {
+      "id": "NTT219",
+      "title": "TTPLAY",
+      "d": "2026-12-18",
+      "e": "2026-12-18",
+      "place": "서울",
+      "region": "",
+      "src": "뉴티티플레이",
+      "url": "https://www.newttplay.co.kr/bbs/board.php?bo_table=gamecup&wr_id=219"
     },
     {
       "id": "NTT216",
