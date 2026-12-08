@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-08T02:16:17.798Z",
+  "checkedAt": "2026-12-08T18:43:46.291Z",
   "list": [
     {
       "id": "NTT208",
@@ -127,6 +127,16 @@
       "region": "전남",
       "src": "뉴티티플레이",
       "url": "https://www.newttplay.co.kr/bbs/board.php?bo_table=gamecup&wr_id=216"
+    },
+    {
+      "id": "NTT220",
+      "title": "2026. 전남탁구협회장배 생활체육 탁구 최강전",
+      "d": "2026-12-26",
+      "e": "2026-12-26",
+      "place": "목포실내체육관",
+      "region": "전남",
+      "src": "뉴티티플레이",
+      "url": "https://www.newttplay.co.kr/bbs/board.php?bo_table=gamecup&wr_id=220"
     }
   ]
 }
