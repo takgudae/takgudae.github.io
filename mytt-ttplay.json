@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-10T23:02:29.281Z",
+  "checkedAt": "2026-12-13T21:54:35.018Z",
   "list": [
     {
       "id": "NTT208",
@@ -118,6 +118,25 @@
       "region": "전남",
       "src": "뉴티티플레이",
       "url": "https://www.newttplay.co.kr/bbs/board.php?bo_table=gamecup&wr_id=216"
+    },
+    {
+      "id": "NTT221",
+      "title": "2026 생활체육 어울림 탁구대회",
+      "d": "2026-12-19",
+      "e": "2026-12-19",
+      "place": "김형경 탁구클럽",
+      "region": "전북",
+      "src": "뉴티티플레이",
+      "url": "https://www.newttplay.co.kr/bbs/board.php?bo_table=gamecup&wr_id=221"
+    },
+    {
+      "id": "MYTT131",
+      "title": "김경수탁구클럽 일요리그 (12월 20일)",
+      "d": "2026-12-20",
+      "e": "2026-12-20",
+      "place": "광주 김경수탁구클럽",
+      "src": "마이티티",
+      "url": "https://mytt.kr/c131"
     },
     {
       "id": "NTT220",
