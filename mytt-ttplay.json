@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-13T21:54:35.018Z",
+  "checkedAt": "2026-12-14T14:27:09.580Z",
   "list": [
     {
       "id": "NTT208",
@@ -128,6 +128,16 @@
       "region": "전북",
       "src": "뉴티티플레이",
       "url": "https://www.newttplay.co.kr/bbs/board.php?bo_table=gamecup&wr_id=221"
+    },
+    {
+      "id": "NTT222",
+      "title": "제1회 기후에너지환경부 장관기탁구대회",
+      "d": "2026-12-19",
+      "e": "2026-12-19",
+      "place": "대전동산고등학교 체육관",
+      "region": "대전",
+      "src": "뉴티티플레이",
+      "url": "https://www.newttplay.co.kr/bbs/board.php?bo_table=gamecup&wr_id=222"
     },
     {
       "id": "MYTT131",
