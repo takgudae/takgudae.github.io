@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-28T06:54:15.501Z",
+  "checkedAt": "2026-12-28T22:38:52.812Z",
   "list": [
     {
       "id": "NTT208",
@@ -185,6 +185,16 @@
       "place": "광주 김경수탁구클럽",
       "src": "마이티티",
       "url": "https://mytt.kr/c134"
+    },
+    {
+      "id": "NTT224",
+      "title": "2027년 제5회광양시탁구협회장배 탁구대회",
+      "d": "2027-01-16",
+      "e": "2027-01-16",
+      "place": "성황스포츠센터",
+      "region": "전남",
+      "src": "뉴티티플레이",
+      "url": "https://www.newttplay.co.kr/bbs/board.php?bo_table=gamecup&wr_id=224"
     }
   ]
 }
