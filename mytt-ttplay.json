@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-26T13:24:01.328Z",
+  "checkedAt": "2026-12-28T06:54:15.501Z",
   "list": [
     {
       "id": "NTT208",
@@ -176,6 +176,15 @@
       "region": "",
       "src": "뉴티티플레이",
       "url": "https://www.newttplay.co.kr/bbs/board.php?bo_table=gamecup&wr_id=223"
+    },
+    {
+      "id": "MYTT134",
+      "title": "김경수탁구클럽 일요리그 (1월 3일)",
+      "d": "2027-01-03",
+      "e": "2027-01-03",
+      "place": "광주 김경수탁구클럽",
+      "src": "마이티티",
+      "url": "https://mytt.kr/c134"
     }
   ]
 }
